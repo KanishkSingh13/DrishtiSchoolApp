@@ -8,9 +8,10 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { SearchBar } from '../../components/common/SearchBar'
 import { StudentCard } from '../../components/cards/StudentCard'
 import { EmptyState } from '../../components/common/EmptyState'
+import { AvatarUpload } from '../../components/common/AvatarUpload'
 import { adminService } from '../../services/adminService'
 import { StudentProfile } from '../../types'
-import { Plus, Users, Search, Download } from 'lucide-react'
+import { Plus, Users, KeyRound, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 export const StudentManagement: React.FC = () => {
@@ -26,6 +27,13 @@ export const StudentManagement: React.FC = () => {
 
   // Form fields
   const [name, setName] = useState('')
+  const [loginId, setLoginId] = useState('')
+  const [password, setPassword] = useState('student123')
+  const [showPassword, setShowPassword] = useState(false)
+  const [credentialsLoading, setCredentialsLoading] = useState(false)
+  const [avatar, setAvatar] = useState('/default-avatar.png')
+  const [avatarModalStudent, setAvatarModalStudent] = useState<StudentProfile | null>(null)
+  const [quickAvatar, setQuickAvatar] = useState('/default-avatar.png')
   const [rollNo, setRollNo] = useState('')
   const [className, setClassName] = useState('Class X')
   const [section, setSection] = useState('A')
@@ -45,8 +53,12 @@ export const StudentManagement: React.FC = () => {
   }
 
   const handleOpenAdd = () => {
+    const nextRoll = `${students.length + 1}`
     setName('')
-    setRollNo(`${students.length + 1}`)
+    setRollNo(nextRoll)
+    setLoginId(`student${nextRoll}`)
+    setPassword('student123')
+    setAvatar('/default-avatar.png')
     setClassName('Class X')
     setSection('A')
     setDob('2010-05-12')
@@ -57,9 +69,13 @@ export const StudentManagement: React.FC = () => {
     setIsAddModalOpen(true)
   }
 
-  const handleOpenEdit = (student: StudentProfile) => {
+  const handleOpenEdit = async (student: StudentProfile) => {
     setEditingStudent(student)
     setName(student.name)
+    setLoginId(student.loginId || '')
+    setPassword(student.password || '')
+    setShowPassword(false)
+    setAvatar(student.avatar || '/default-avatar.png')
     setRollNo(student.rollNo)
     setClassName(student.className)
     setSection(student.section)
@@ -68,6 +84,20 @@ export const StudentManagement: React.FC = () => {
     setParentName(student.parentName)
     setParentPhone(student.parentPhone)
     setAddress(student.address || '')
+
+    // Fetch actual credentials from Supabase
+    setCredentialsLoading(true)
+    try {
+      const creds = await adminService.getStudentCredentials(student.id)
+      if (creds) {
+        setLoginId(creds.loginId || student.loginId || '')
+        setPassword(creds.password || '')
+      }
+    } catch {
+      // fallback to local values already set
+    } finally {
+      setCredentialsLoading(false)
+    }
   }
 
   const handleSaveStudent = async (e: React.FormEvent) => {
@@ -76,6 +106,10 @@ export const StudentManagement: React.FC = () => {
       toast.error('Please fill in student name, parent name, and contact phone.')
       return
     }
+
+    const finalLoginId = (loginId || name.toLowerCase().replace(/[^a-z0-9]/g, '') || `student_${Date.now()}`).trim()
+    const finalPassword = password.trim() || 'student123'
+    const finalAvatar = avatar || '/default-avatar.png'
 
     if (editingStudent) {
       await adminService.updateStudent(editingStudent.id, {
@@ -88,12 +122,19 @@ export const StudentManagement: React.FC = () => {
         parentName,
         parentPhone,
         address,
+        avatar: finalAvatar,
+        loginId: finalLoginId,
+        password: finalPassword,
       })
-      toast.success('Student Profile Updated!')
+      toast.success('Student Profile Updated!', {
+        description: `Login ID: ${finalLoginId} | Password saved to Supabase.`,
+      })
       setEditingStudent(null)
     } else {
       await adminService.addStudent({
         studentId: `STU-2026-${100 + students.length + 1}`,
+        loginId: finalLoginId,
+        password: finalPassword,
         name,
         rollNo,
         className,
@@ -103,12 +144,11 @@ export const StudentManagement: React.FC = () => {
         parentName,
         parentPhone,
         address,
-        avatar:
-          gender === 'Female'
-            ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
+        avatar: finalAvatar,
       })
-      toast.success('New Student Admitted & Enrolled!')
+      toast.success('New Student Admitted & Enrolled!', {
+        description: `Portal Login: @${finalLoginId} | Password: ${finalPassword}`,
+      })
       setIsAddModalOpen(false)
     }
     loadStudents()
@@ -117,8 +157,8 @@ export const StudentManagement: React.FC = () => {
   const handleDeleteConfirm = async () => {
     if (!deletingStudent) return
     await adminService.deleteStudent(deletingStudent.id)
-    toast.success('Student Record Deactivated', {
-      description: `${deletingStudent.name} (Roll #${deletingStudent.rollNo}) has been archived.`,
+    toast.success('Student Permanently Deleted', {
+      description: `${deletingStudent.name} (Roll #${deletingStudent.rollNo}) and all their data have been removed from Supabase.`,
     })
     setDeletingStudent(null)
     loadStudents()
@@ -190,14 +230,20 @@ export const StudentManagement: React.FC = () => {
       {/* Roster Grid */}
       {filtered.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {filtered.map((student) => (
-            <StudentCard
-              key={student.id}
-              student={student}
-              onEdit={handleOpenEdit}
-              onDelete={(s) => setDeletingStudent(s)}
-            />
-          ))}
+          {filtered.length > 0 ? (
+            filtered.map((student) => (
+              <StudentCard
+                key={student.id}
+                student={student}
+                onEdit={handleOpenEdit}
+                onDelete={(s) => setDeletingStudent(s)}
+                onEditAvatar={(s) => {
+                  setAvatarModalStudent(s)
+                  setQuickAvatar(s.avatar || '/default-avatar.png')
+                }}
+              />
+            ))
+          ) : null}
         </div>
       ) : (
         <EmptyState
@@ -224,6 +270,13 @@ export const StudentManagement: React.FC = () => {
         size="md"
       >
         <form onSubmit={handleSaveStudent} className="space-y-4 pt-1">
+          {/* Avatar Upload */}
+          <AvatarUpload
+            currentAvatar={avatar}
+            onChange={setAvatar}
+            label="Student Profile Picture"
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Full Name"
@@ -315,6 +368,64 @@ export const StudentManagement: React.FC = () => {
             onChange={(e) => setAddress(e.target.value)}
           />
 
+          {/* Student Portal Login Credentials */}
+          <div className="rounded-2xl border border-brand-200/80 bg-brand-50/40 p-3.5 space-y-3 mt-1">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-brand-100 text-brand-700 shrink-0">
+                <KeyRound className="h-4 w-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-slate-900 tracking-tight">
+                  Student Portal Login Credentials
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  {editingStudent
+                    ? 'Current credentials fetched from database — edit and save to update in Supabase'
+                    : 'Credentials for student to log in at /login (Role: STUDENT)'}
+                </p>
+              </div>
+            </div>
+
+            {credentialsLoading && (
+              <div className="flex items-center gap-2 text-xs text-brand-600 font-semibold">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading current credentials from Supabase…
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Portal Login ID"
+                placeholder="e.g. rahul12 or student5"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+                required
+              />
+              <div className="space-y-1 text-left">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  {editingStudent ? 'Current Password' : 'Initial Password'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="e.g. student123"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required={!editingStudent}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors"
+                    title={showPassword ? 'Hide password' : 'Reveal password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <Button
               variant="outline"
@@ -339,11 +450,47 @@ export const StudentManagement: React.FC = () => {
         isOpen={!!deletingStudent}
         onClose={() => setDeletingStudent(null)}
         onConfirm={handleDeleteConfirm}
-        title="Deactivate Student Account"
-        message={`Are you sure you want to deactivate the student profile for ${deletingStudent?.name} (Admission ID: ${deletingStudent?.studentId})? Their historical attendance and records will remain archived.`}
-        confirmLabel="Deactivate Student"
+        title="Permanently Delete Student"
+        message={`This will PERMANENTLY delete ${deletingStudent?.name} (Admission ID: ${deletingStudent?.studentId}) from Supabase — including their login credentials, attendance records, and exam results. This cannot be undone.`}
+        confirmLabel="Delete Permanently"
         isDestructive={true}
       />
+
+      {/* Quick Change Avatar Modal */}
+      {avatarModalStudent && (
+        <Modal
+          isOpen={!!avatarModalStudent}
+          onClose={() => setAvatarModalStudent(null)}
+          title={`Update Photo: ${avatarModalStudent.name}`}
+          size="sm"
+        >
+          <div className="space-y-4 pt-1">
+            <AvatarUpload
+              currentAvatar={quickAvatar}
+              onChange={setQuickAvatar}
+              size="lg"
+              label="Choose Student Photo"
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setAvatarModalStudent(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={async () => {
+                  await adminService.updateStudentAvatar(avatarModalStudent.id, quickAvatar)
+                  toast.success(`Profile picture updated for ${avatarModalStudent.name}`)
+                  setAvatarModalStudent(null)
+                  loadStudents()
+                }}
+              >
+                Save Photo
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

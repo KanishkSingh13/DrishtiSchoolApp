@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
-import { PermissionBadge } from '../../components/common/PermissionBadge'
 import { adminService } from '../../services/adminService'
 import { useAuthStore } from '../../store/useAuthStore'
 import { TeacherProfile, TeacherPermissions } from '../../types'
-import { ShieldCheck, Check, X, User, BookOpen, Layers, Sparkles } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
 export const PermissionManagement: React.FC = () => {

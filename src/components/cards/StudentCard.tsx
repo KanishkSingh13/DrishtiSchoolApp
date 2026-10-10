@@ -1,25 +1,44 @@
 import React from 'react'
 import { Card } from '../ui/Card'
 import { StudentProfile } from '../../types'
-import { Phone, Calendar, MoreVertical, Edit2, Trash2 } from 'lucide-react'
+import { Phone, Calendar, MoreVertical, Edit2, Trash2, Camera } from 'lucide-react'
 
 interface StudentCardProps {
   student: StudentProfile
   onEdit?: (student: StudentProfile) => void
   onDelete?: (student: StudentProfile) => void
+  onEditAvatar?: (student: StudentProfile) => void
   onClick?: () => void
 }
 
-export const StudentCard: React.FC<StudentCardProps> = ({ student, onEdit, onDelete, onClick }) => {
+export const StudentCard: React.FC<StudentCardProps> = ({ student, onEdit, onDelete, onEditAvatar, onClick }) => {
   return (
     <Card hoverable={!!onClick} onClick={onClick} className="p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <img
-            src={student.avatar}
-            alt={student.name}
-            className="h-12 w-12 rounded-2xl object-cover shrink-0 border border-slate-200 shadow-xs"
-          />
+          <div className="relative shrink-0">
+            <img
+              src={student.avatar || '/default-avatar.png'}
+              alt={student.name}
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/default-avatar.png'
+              }}
+              className="h-12 w-12 rounded-2xl object-cover shrink-0 border border-slate-200 shadow-xs"
+            />
+            {onEditAvatar && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onEditAvatar(student)
+                }}
+                className="absolute -bottom-1 -right-1 p-1 rounded-full bg-white text-slate-600 border border-slate-200 shadow-xs hover:bg-brand-50 hover:text-brand-600 transition-all cursor-pointer"
+                title="Change student photo"
+              >
+                <Camera className="h-3 w-3" />
+              </button>
+            )}
+          </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
@@ -28,7 +47,14 @@ export const StudentCard: React.FC<StudentCardProps> = ({ student, onEdit, onDel
               <span className="text-xs text-slate-400">• {student.className}-{student.section}</span>
             </div>
             <h4 className="text-sm font-bold text-slate-900 truncate mt-0.5">{student.name}</h4>
-            <p className="text-xs text-slate-500 truncate">ID: {student.studentId}</p>
+            <div className="flex items-center gap-2 truncate">
+              <p className="text-xs text-slate-500 truncate">ID: {student.studentId}</p>
+              {student.loginId && (
+                <span className="text-[10px] font-semibold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-100">
+                  @{student.loginId}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

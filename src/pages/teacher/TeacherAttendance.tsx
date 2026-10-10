@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
@@ -10,11 +10,8 @@ import { initialClassRoster } from '../../data/mock/attendance'
 import {
   CheckCircle2,
   XCircle,
-  Clock,
   Save,
   Send,
-  Calendar,
-  Users,
   Lock,
   CheckCheck,
 } from 'lucide-react'

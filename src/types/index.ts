@@ -12,6 +12,8 @@ export interface TeacherPermissions {
 export interface StudentProfile {
   id: string
   studentId: string
+  loginId?: string
+  password?: string
   name: string
   rollNo: string
   className: string

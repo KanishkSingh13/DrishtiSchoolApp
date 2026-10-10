@@ -9,7 +9,7 @@ import { homeworkService } from '../../services/homeworkService'
 import { mockHomework } from '../../data/mock/homework'
 import { useAuthStore } from '../../store/useAuthStore'
 import { DailyHomework } from '../../types'
-import { Plus, BookOpen, Lock, Calendar, Trash2, CheckCircle2 } from 'lucide-react'
+import { Plus, Lock, Calendar } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router-dom'
 

@@ -60,6 +60,11 @@ export const TeacherManagement: React.FC = () => {
     }
 
     if (editingTeacher) {
+      await adminService.updateTeacher(editingTeacher.id, {
+        name,
+        email,
+        phone,
+      })
       toast.success('Teacher details updated successfully.')
       setEditingTeacher(null)
     } else {
@@ -88,8 +93,9 @@ export const TeacherManagement: React.FC = () => {
 
   const handleDeactivate = async () => {
     if (!deactivatingTeacher) return
+    await adminService.deleteTeacher(deactivatingTeacher.id)
     toast.success('Teacher account deactivated and removed from active roster.')
-    setTeachers((prev) => prev.filter((t) => t.id !== deactivatingTeacher.id))
+    loadTeachers()
     setDeactivatingTeacher(null)
   }
 

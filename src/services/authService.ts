@@ -1,6 +1,7 @@
 import { User, Role } from '../types'
 import { mockStudents } from '../data/mock/students'
 import { mockTeachers } from '../data/mock/teachers'
+import { supabase } from '../lib/supabase'
 
 const STORAGE_KEY = 'drishti_current_user'
 
@@ -54,27 +55,103 @@ export const mockUsers: Record<string, User> = {
 
 export const authService = {
   async login(loginId: string, password: string, role?: Role): Promise<User> {
-    // Simulate slight network delay
-    await new Promise((resolve) => setTimeout(resolve, 250))
-
     const cleanId = loginId.trim().toLowerCase()
-    const user = mockUsers[cleanId]
 
-    if (!user) {
-      // Fallback: auto-match demo login by role if user typed standard username
-      if (role === 'STUDENT') return mockUsers['student1']
-      if (role === 'TEACHER') return mockUsers['teacher1']
-      if (role === 'ADMIN') return mockUsers['admin1']
-      throw new Error('Invalid login credentials. Please use one of the demo accounts.')
+    // ── Step 1: Try Supabase (live database) ──────────────────────────────
+    let supabaseReachable = false
+    try {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('login_id', cleanId)
+        .maybeSingle()
+
+      // If Supabase responded (even with null profile), mark it as reachable
+      supabaseReachable = true
+
+      if (error) {
+        // Real DB error — don't silently ignore, but still allow demo fallback
+        console.warn('Supabase DB error during login:', error.message)
+        supabaseReachable = false
+      }
+
+      if (supabaseReachable && !profile) {
+        // Supabase is online but this login_id doesn't exist → account was deleted or never created
+        throw new Error(`No account found for "${loginId}". Please contact your school administrator.`)
+      }
+
+      if (profile) {
+        // Password check
+        if (profile.password && profile.password !== password) {
+          throw new Error('Incorrect password. Please check your credentials.')
+        }
+
+        // Role check
+        if (role && profile.role !== role) {
+          throw new Error(
+            `This account is registered as ${profile.role}. Please select the correct role tab.`
+          )
+        }
+
+        // Fetch linked student/teacher details
+        let studentDetails
+        let teacherDetails
+
+        if (profile.role === 'STUDENT') {
+          const { data: student } = await supabase
+            .from('students')
+            .select('*')
+            .eq('user_id', profile.id)
+            .maybeSingle()
+          studentDetails = student || mockStudents[0]
+        } else if (profile.role === 'TEACHER') {
+          const { data: teacher } = await supabase
+            .from('teachers')
+            .select('*')
+            .eq('user_id', profile.id)
+            .maybeSingle()
+          teacherDetails = teacher || mockTeachers[0]
+        }
+
+        const user: User = {
+          id: profile.id,
+          loginId: profile.login_id,
+          name: profile.name,
+          email: profile.email || undefined,
+          phone: profile.phone || undefined,
+          role: profile.role as Role,
+          avatar: profile.avatar || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150',
+          permissions: profile.permissions || undefined,
+          studentDetails,
+          teacherDetails,
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
+        return user
+      }
+    } catch (err: any) {
+      // Re-throw errors that came from our own logic above (wrong password, deleted account, role mismatch)
+      // Only fall through to mock users if Supabase itself was unreachable (network/config error)
+      if (supabaseReachable) {
+        throw err
+      }
+      console.warn('Supabase unreachable, falling back to demo credentials:', err?.message)
     }
 
-    if (role && user.role !== role) {
-      throw new Error(`Account ${loginId} is not registered as a ${role}.`)
+    // ── Step 2: Demo fallback (only when Supabase is offline / unconfigured) ──
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const demoUser = mockUsers[cleanId]
+
+    if (!demoUser) {
+      throw new Error('Invalid login ID or password.')
     }
 
-    // Save session in localStorage
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
-    return user
+    if (role && demoUser.role !== role) {
+      throw new Error(`This account is not registered as a ${role}.`)
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(demoUser))
+    return demoUser
   },
 
   async getCurrentUser(): Promise<User | null> {
@@ -86,8 +163,8 @@ export const authService = {
     } catch {
       // ignore parsing error
     }
-    // Default to student1 for initial instant load demo
-    return mockUsers['student1']
+    // No session → return null so the app redirects to the login page
+    return null
   },
 
   async logout(): Promise<void> {

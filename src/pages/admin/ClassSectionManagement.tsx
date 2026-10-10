@@ -74,20 +74,20 @@ export const ClassSectionManagement: React.FC = () => {
     loadAll()
   }
 
-  const handleAddSubject = (e: React.FormEvent) => {
+  const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newSubjectName || !newSubjectCode) return
-    const newSub: SchoolSubject = {
+    await adminService.addSubject({
       id: `sub-${Date.now()}`,
       name: newSubjectName,
       code: newSubjectCode,
       category: 'Core',
-    }
-    setSubjects([...subjects, newSub])
+    })
     toast.success(`Subject "${newSubjectName}" added to curriculum.`)
     setIsAddSubjectOpen(false)
     setNewSubjectName('')
     setNewSubjectCode('')
+    loadAll()
   }
 
   return (
