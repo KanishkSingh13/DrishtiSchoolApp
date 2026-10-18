@@ -415,49 +415,164 @@ export const adminService = {
     const id = `t-${Date.now()}`
     const loginId = data.email.split('@')[0].toLowerCase() || `teacher_${Date.now()}`
 
+    // 1. Ensure class teacher perks are granted if isClassTeacher is true
+    const permissions: TeacherPermissions = {
+      canMarkAttendance: data.isClassTeacher ? true : Boolean(data.permissions?.canMarkAttendance),
+      canUploadAssignment: true,
+      canUploadExamMarks: true,
+      canUploadHomework: data.isClassTeacher ? true : Boolean(data.permissions?.canUploadHomework),
+      canPublishNotice: data.isClassTeacher ? true : Boolean(data.permissions?.canPublishNotice),
+      canManageClasses: Boolean(data.permissions?.canManageClasses),
+    }
+
+    // Ensure subjectAssignments includes their classTeacherOf section if designated
+    let subjectAssignments = [...(data.subjectAssignments || [])]
+    if (data.isClassTeacher && data.classTeacherOf) {
+      const alreadyHas = subjectAssignments.some(
+        (sa) => sa.className === data.classTeacherOf!.className && sa.section === data.classTeacherOf!.section
+      )
+      if (!alreadyHas) {
+        const primarySub = subjectAssignments[0]?.subject || 'Core Subject'
+        subjectAssignments.push({
+          subject: primarySub,
+          className: data.classTeacherOf.className,
+          section: data.classTeacherOf.section,
+        })
+      }
+    }
+
+    const finalData: Omit<TeacherProfile, 'id'> = {
+      ...data,
+      permissions,
+      subjectAssignments,
+    }
+
     try {
       // 1. Insert into Supabase teachers table
       const { error: teacherErr } = await supabase.from('teachers').insert({
         id,
-        teacher_id: data.teacherId,
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
-        is_class_teacher: data.isClassTeacher,
-        class_teacher_of: data.classTeacherOf || null,
-        subject_assignments: data.subjectAssignments || [],
-        avatar: data.avatar,
-        status: data.status || 'Active',
-        permissions: data.permissions,
+        teacher_id: finalData.teacherId,
+        name: finalData.name,
+        email: finalData.email,
+        phone: finalData.phone,
+        is_class_teacher: Boolean(finalData.isClassTeacher),
+        class_teacher_of: finalData.classTeacherOf || null,
+        subject_assignments: finalData.subjectAssignments || [],
+        avatar: finalData.avatar,
+        status: finalData.status || 'Active',
+        permissions: finalData.permissions,
       })
 
       // 2. Also register in profiles table so the teacher can log in
       if (!teacherErr) {
-        await supabase.from('profiles').insert({
-          login_id: loginId,
-          name: data.name,
-          email: data.email,
-          phone: data.phone,
-          role: 'TEACHER',
-          avatar: data.avatar,
-          permissions: data.permissions,
-        })
+        const { data: profData } = await supabase
+          .from('profiles')
+          .insert({
+            login_id: loginId,
+            name: finalData.name,
+            email: finalData.email,
+            phone: finalData.phone,
+            role: 'TEACHER',
+            avatar: finalData.avatar,
+            permissions: finalData.permissions,
+          })
+          .select('id')
+          .maybeSingle()
+
+        if (profData?.id) {
+          await supabase.from('teachers').update({ user_id: profData.id }).eq('id', id)
+        }
+      }
+
+      // 3. If assigned as Class Teacher, update sections table and clean previous teacher
+      if (finalData.isClassTeacher && finalData.classTeacherOf) {
+        const { className, section } = finalData.classTeacherOf
+
+        // Clear any previous teacher assigned to this section
+        await supabase
+          .from('teachers')
+          .update({
+            is_class_teacher: false,
+            class_teacher_of: null,
+          })
+          .eq('is_class_teacher', true)
+          .filter('class_teacher_of->>className', 'eq', className)
+          .filter('class_teacher_of->>section', 'eq', section)
+
+        await supabase
+          .from('sections')
+          .update({
+            class_teacher_name: finalData.name,
+            class_teacher_id: id,
+          })
+          .eq('class_name', className)
+          .eq('section_name', section)
       }
     } catch (err) {
       console.warn('Failed inserting teacher into Supabase:', err)
     }
 
-    const list = getStored<TeacherProfile[]>(TEACHERS_KEY, mockTeachers)
+    // 4. Update localStorage / memory cache
+    const sections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    const teachers = getStored<TeacherProfile[]>(TEACHERS_KEY, mockTeachers)
+
+    if (finalData.isClassTeacher && finalData.classTeacherOf) {
+      const { className, section } = finalData.classTeacherOf
+      // Reassign in local cache if another teacher held it
+      teachers.forEach((t) => {
+        if (t.isClassTeacher && t.classTeacherOf?.className === className && t.classTeacherOf?.section === section) {
+          t.isClassTeacher = false
+          t.classTeacherOf = undefined
+          t.permissions.canMarkAttendance = false
+          t.permissions.canUploadHomework = false
+        }
+      })
+
+      const secIdx = sections.findIndex((s) => s.className === className && s.sectionName === section)
+      if (secIdx !== -1) {
+        sections[secIdx].classTeacherName = finalData.name
+        sections[secIdx].classTeacherId = id
+        setStored(SECTIONS_KEY, sections)
+      }
+    }
+
     const newTeacher: TeacherProfile = {
-      ...data,
+      ...finalData,
       id,
     }
-    list.push(newTeacher)
-    setStored(TEACHERS_KEY, list)
+    teachers.push(newTeacher)
+    setStored(TEACHERS_KEY, teachers)
     return newTeacher
   },
 
   async updateTeacher(id: string, updates: Partial<TeacherProfile>): Promise<TeacherProfile> {
+    const teachers = getStored<TeacherProfile[]>(TEACHERS_KEY, mockTeachers)
+    const index = teachers.findIndex((t) => t.id === id)
+    if (index === -1) throw new Error('Teacher not found')
+
+    const currentTeacher = teachers[index]
+    const effectiveIsClassTeacher =
+      updates.isClassTeacher !== undefined ? updates.isClassTeacher : currentTeacher.isClassTeacher
+    const effectiveClassTeacherOf =
+      updates.classTeacherOf !== undefined ? updates.classTeacherOf : currentTeacher.classTeacherOf
+
+    let newPermissions: TeacherPermissions = updates.permissions
+      ? { ...updates.permissions }
+      : { ...currentTeacher.permissions }
+
+    if (effectiveIsClassTeacher) {
+      newPermissions.canMarkAttendance = true
+      newPermissions.canUploadHomework = true
+      newPermissions.canPublishNotice = true
+      newPermissions.canUploadAssignment = true
+      newPermissions.canUploadExamMarks = true
+    } else if (updates.isClassTeacher === false) {
+      newPermissions.canMarkAttendance = false
+      newPermissions.canUploadHomework = false
+    }
+
+    updates.permissions = newPermissions
+
     try {
       const dbUpdates: Record<string, any> = {}
       if (updates.name !== undefined) dbUpdates.name = updates.name
@@ -465,23 +580,83 @@ export const adminService = {
       if (updates.phone !== undefined) dbUpdates.phone = updates.phone
       if (updates.status !== undefined) dbUpdates.status = updates.status
       if (updates.isClassTeacher !== undefined) dbUpdates.is_class_teacher = updates.isClassTeacher
-      if (updates.classTeacherOf !== undefined) dbUpdates.class_teacher_of = updates.classTeacherOf
+      if (updates.classTeacherOf !== undefined) dbUpdates.class_teacher_of = updates.classTeacherOf || null
       if (updates.subjectAssignments !== undefined) dbUpdates.subject_assignments = updates.subjectAssignments
       if (updates.permissions !== undefined) dbUpdates.permissions = updates.permissions
 
       await supabase.from('teachers').update(dbUpdates).eq('id', id)
+
+      // Section assignments update in Supabase
+      if (updates.isClassTeacher !== undefined || updates.classTeacherOf !== undefined) {
+        // Clear previous sections for this teacher
+        await supabase
+          .from('sections')
+          .update({ class_teacher_name: null, class_teacher_id: null })
+          .eq('class_teacher_id', id)
+
+        if (effectiveIsClassTeacher && effectiveClassTeacherOf) {
+          await supabase
+            .from('sections')
+            .update({
+              class_teacher_name: updates.name || currentTeacher.name,
+              class_teacher_id: id,
+            })
+            .eq('class_name', effectiveClassTeacherOf.className)
+            .eq('section_name', effectiveClassTeacherOf.section)
+        }
+      }
+
+      // Sync permissions with profiles table
+      if (updates.permissions !== undefined) {
+        await supabase
+          .from('profiles')
+          .update({ permissions: updates.permissions })
+          .eq('email', updates.email || currentTeacher.email)
+      }
     } catch (err) {
       console.warn('Failed updating teacher in Supabase:', err)
     }
 
-    const list = getStored<TeacherProfile[]>(TEACHERS_KEY, mockTeachers)
-    const index = list.findIndex((t) => t.id === id)
-    if (index !== -1) {
-      list[index] = { ...list[index], ...updates }
-      setStored(TEACHERS_KEY, list)
-      return list[index]
+    const sections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    if (updates.isClassTeacher !== undefined || updates.classTeacherOf !== undefined) {
+      sections.forEach((s) => {
+        if (s.classTeacherId === id) {
+          s.classTeacherName = undefined
+          s.classTeacherId = undefined
+        }
+      })
+
+      if (effectiveIsClassTeacher && effectiveClassTeacherOf) {
+        // Clear any other teacher for that section
+        teachers.forEach((t) => {
+          if (
+            t.id !== id &&
+            t.isClassTeacher &&
+            t.classTeacherOf?.className === effectiveClassTeacherOf.className &&
+            t.classTeacherOf?.section === effectiveClassTeacherOf.section
+          ) {
+            t.isClassTeacher = false
+            t.classTeacherOf = undefined
+            t.permissions.canMarkAttendance = false
+            t.permissions.canUploadHomework = false
+          }
+        })
+
+        const secIdx = sections.findIndex(
+          (s) =>
+            s.className === effectiveClassTeacherOf.className && s.sectionName === effectiveClassTeacherOf.section
+        )
+        if (secIdx !== -1) {
+          sections[secIdx].classTeacherName = updates.name || currentTeacher.name
+          sections[secIdx].classTeacherId = id
+        }
+      }
+      setStored(SECTIONS_KEY, sections)
     }
-    throw new Error('Teacher not found')
+
+    teachers[index] = { ...teachers[index], ...updates, permissions: newPermissions }
+    setStored(TEACHERS_KEY, teachers)
+    return teachers[index]
   },
 
   async deleteTeacher(id: string): Promise<void> {
@@ -514,15 +689,67 @@ export const adminService = {
   // Classes, Sections & Subjects (Supabase + Fallback)
   // ==========================================
   async getClasses(): Promise<SchoolClass[]> {
+    const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+
     try {
-      const { data, error } = await supabase.from('classes').select('*')
+      const { data, error } = await supabase.from('classes').select('*').order('grade_level', { ascending: true })
       if (!error && data && data.length > 0) {
-        const list = data.map((c) => ({
-          id: c.id,
-          name: c.name,
-          gradeLevel: c.grade_level,
-          sections: c.sections,
-        }))
+        const list = data.map((c) => {
+          const isSeniorSecondary = c.name === 'Class XI' || c.name === 'Class XII' || c.grade_level >= 11
+          let parsedSections: string[] = []
+          let parsedStreams: string[] | undefined = undefined
+
+          if (c.sections && typeof c.sections === 'object' && !Array.isArray(c.sections)) {
+            const secList = (c.sections as any).sections || []
+            parsedSections = secList.map((s: any) => {
+              if (typeof s === 'string') return s
+              if (s && s.name) {
+                if (s.stream) {
+                  sectionStreamsMap[`${c.name}-${s.name}`] = s.stream
+                }
+                return s.name
+              }
+              return String(s)
+            })
+            if (Array.isArray((c.sections as any).availableStreams) && (c.sections as any).availableStreams.length > 0) {
+              const streamList: string[] = (c.sections as any).availableStreams
+              parsedStreams = streamList
+              streamsMap[c.name] = streamList
+            }
+          } else if (Array.isArray(c.sections)) {
+            parsedSections = c.sections.map((s: any) => {
+              if (typeof s === 'string') return s
+              if (s && s.name) {
+                if (s.stream) {
+                  sectionStreamsMap[`${c.name}-${s.name}`] = s.stream
+                }
+                return s.name
+              }
+              return String(s)
+            })
+          }
+
+          if (parsedSections.length === 0) {
+            parsedSections = isSeniorSecondary ? ['A', 'B'] : ['A', 'B', 'C', 'D']
+          }
+
+          const effectiveStreams =
+            parsedStreams ||
+            streamsMap[c.name] ||
+            (isSeniorSecondary ? ['Non-Med', 'Med', 'Humanities', 'Commerce'] : undefined)
+
+          return {
+            id: c.id,
+            name: c.name,
+            gradeLevel: c.grade_level,
+            sections: parsedSections,
+            streams: effectiveStreams,
+          }
+        })
+
+        setStored('drishti_section_streams', sectionStreamsMap)
+        setStored('drishti_class_streams', streamsMap)
         setStored(CLASSES_KEY, list)
         return list
       }
@@ -533,17 +760,30 @@ export const adminService = {
   },
 
   async getSections(): Promise<SchoolSection[]> {
+    const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+
     try {
       const { data, error } = await supabase.from('sections').select('*')
       if (!error && data && data.length > 0) {
-        const list = data.map((s) => ({
-          id: s.id,
-          className: s.class_name,
-          sectionName: s.section_name,
-          classTeacherName: s.class_teacher_name,
-          classTeacherId: s.class_teacher_id,
-          studentCount: s.student_count,
-        }))
+        const list = data.map((s) => {
+          const isSeniorSecondary = s.class_name === 'Class XI' || s.class_name === 'Class XII'
+          const effectiveStreams =
+            streamsMap[s.class_name] ||
+            (isSeniorSecondary ? ['Non-Med', 'Med', 'Humanities', 'Commerce'] : undefined)
+          const assignedStream = sectionStreamsMap[`${s.class_name}-${s.section_name}`] || s.stream
+
+          return {
+            id: s.id,
+            className: s.class_name,
+            sectionName: s.section_name,
+            classTeacherName: s.class_teacher_name,
+            classTeacherId: s.class_teacher_id,
+            studentCount: s.student_count ?? 0,
+            streams: effectiveStreams,
+            stream: assignedStream,
+          }
+        })
         setStored(SECTIONS_KEY, list)
         return list
       }
@@ -571,7 +811,47 @@ export const adminService = {
     const teacher = teachers.find((t) => t.id === teacherId)
     if (!teacher) throw new Error('Teacher not found')
 
+    const updatedPermissions: TeacherPermissions = {
+      ...teacher.permissions,
+      canMarkAttendance: true,
+      canUploadHomework: true,
+      canPublishNotice: true,
+    }
+
+    // Ensure teacher subject assignments include this class teacher section
+    const currentSubjectAssignments = [...(teacher.subjectAssignments || [])]
+    const alreadyHas = currentSubjectAssignments.some(
+      (sa) => sa.className === className && sa.section === sectionName
+    )
+    if (!alreadyHas) {
+      const primarySub = currentSubjectAssignments[0]?.subject || 'Class In-Charge'
+      currentSubjectAssignments.unshift({
+        subject: primarySub,
+        className,
+        section: sectionName,
+      })
+    }
+    teacher.subjectAssignments = currentSubjectAssignments
+
     try {
+      // 1. Unassign previous teacher of this section in Supabase
+      await supabase
+        .from('teachers')
+        .update({
+          is_class_teacher: false,
+          class_teacher_of: null,
+        })
+        .eq('is_class_teacher', true)
+        .filter('class_teacher_of->>className', 'eq', className)
+        .filter('class_teacher_of->>section', 'eq', sectionName)
+
+      // 2. Clear old section this teacher might have held
+      await supabase
+        .from('sections')
+        .update({ class_teacher_name: null, class_teacher_id: null })
+        .eq('class_teacher_id', teacher.id)
+
+      // 3. Assign new section & grant perks
       await Promise.all([
         supabase
           .from('sections')
@@ -583,14 +863,27 @@ export const adminService = {
           .update({
             is_class_teacher: true,
             class_teacher_of: { className, section: sectionName },
+            subject_assignments: currentSubjectAssignments,
+            permissions: updatedPermissions,
           })
           .eq('id', teacherId),
+        supabase
+          .from('profiles')
+          .update({ permissions: updatedPermissions })
+          .eq('email', teacher.email),
       ])
     } catch (err) {
       console.warn('Failed assigning class teacher in Supabase:', err)
     }
 
     const sections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    sections.forEach((s) => {
+      if (s.classTeacherId === teacher.id) {
+        s.classTeacherName = undefined
+        s.classTeacherId = undefined
+      }
+    })
+
     const secIndex = sections.findIndex((s) => s.className === className && s.sectionName === sectionName)
     if (secIndex !== -1) {
       sections[secIndex].classTeacherName = teacher.name
@@ -598,11 +891,44 @@ export const adminService = {
       setStored(SECTIONS_KEY, sections)
     }
 
+    // Unassign previous teacher in local storage
+    teachers.forEach((t) => {
+      if (
+        t.id !== teacher.id &&
+        t.isClassTeacher &&
+        t.classTeacherOf?.className === className &&
+        t.classTeacherOf?.section === sectionName
+      ) {
+        t.isClassTeacher = false
+        t.classTeacherOf = undefined
+        t.permissions.canMarkAttendance = false
+        t.permissions.canUploadHomework = false
+      }
+    })
+
     teacher.isClassTeacher = true
     teacher.classTeacherOf = { className, section: sectionName }
-    teacher.permissions.canMarkAttendance = true
-    teacher.permissions.canUploadHomework = true
+    teacher.permissions = updatedPermissions
     setStored(TEACHERS_KEY, teachers)
+
+    // Update active user session if current user is this teacher
+    try {
+      const storedUser = localStorage.getItem('drishti_current_user')
+      if (storedUser) {
+        const u = JSON.parse(storedUser)
+        if (
+          u.teacherDetails?.id === teacher.id ||
+          u.email?.toLowerCase() === teacher.email?.toLowerCase() ||
+          u.name?.toLowerCase() === teacher.name?.toLowerCase()
+        ) {
+          u.teacherDetails = teacher
+          u.permissions = updatedPermissions
+          localStorage.setItem('drishti_current_user', JSON.stringify(u))
+        }
+      }
+    } catch (e) {
+      // ignore
+    }
   },
 
   async assignSubjectTeacher(teacherId: string, subject: string, className: string, section: string): Promise<void> {
@@ -643,5 +969,291 @@ export const adminService = {
     list.push(subject)
     setStored(SUBJECTS_KEY, list)
     return subject
+  },
+
+  async addClass(newClass: Omit<SchoolClass, 'id'> & { id?: string }): Promise<SchoolClass> {
+    const id = newClass.id || `cls-${newClass.gradeLevel || Date.now()}`
+    const classData: SchoolClass = {
+      ...newClass,
+      id,
+      sections: [...newClass.sections],
+      streams: newClass.streams,
+    }
+
+    // 1. Persist custom streams to local storage map
+    if (classData.streams && classData.streams.length > 0) {
+      const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+      streamsMap[classData.name] = classData.streams
+      setStored('drishti_class_streams', streamsMap)
+    }
+
+    // 2. Persist class in Supabase classes table (upsert)
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+    const sectionObjects = classData.sections.map((sec) => ({
+      name: sec,
+      stream: sectionStreamsMap[`${classData.name}-${sec}`] || undefined,
+    }))
+    const sectionsPayload =
+      classData.gradeLevel >= 11
+        ? {
+            sections: sectionObjects,
+            availableStreams: classData.streams || ['Non-Med', 'Med', 'Humanities', 'Commerce'],
+          }
+        : classData.sections
+
+    try {
+      const { error: clsError } = await supabase.from('classes').upsert({
+        id,
+        name: classData.name,
+        grade_level: classData.gradeLevel,
+        sections: sectionsPayload,
+      })
+      if (clsError) {
+        console.warn('Failed upserting class to Supabase:', clsError)
+      }
+    } catch (err) {
+      console.warn('Failed inserting/updating class in Supabase:', err)
+    }
+
+    // 3. Sync sections in Supabase & Local Cache
+    const existingAllSections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    const existingForClass = existingAllSections.filter((s) => s.className === classData.name)
+
+    // Build desired sections
+    const newSections: SchoolSection[] = classData.sections.map((secName) => {
+      const existing = existingForClass.find((s) => s.sectionName === secName)
+      const secId =
+        existing?.id ||
+        `sec-${classData.name.toLowerCase().replace(/[^a-z0-9]/g, '')}-${secName.toLowerCase()}`
+      const assignedStream = sectionStreamsMap[`${classData.name}-${secName}`] || existing?.stream
+      return {
+        id: secId,
+        className: classData.name,
+        sectionName: secName,
+        classTeacherName: existing?.classTeacherName,
+        classTeacherId: existing?.classTeacherId,
+        studentCount: existing?.studentCount ?? 0,
+        streams: classData.streams,
+        stream: assignedStream,
+      }
+    })
+
+    // Upsert into Supabase sections
+    try {
+      for (const s of newSections) {
+        await supabase.from('sections').upsert({
+          id: s.id,
+          class_name: s.className,
+          section_name: s.sectionName,
+          class_teacher_name: s.classTeacherName || null,
+          class_teacher_id: s.classTeacherId || null,
+          student_count: s.studentCount ?? 0,
+        })
+      }
+
+      // Delete sections that were removed/unticked
+      const removedSections = existingForClass.filter((s) => !classData.sections.includes(s.sectionName))
+      for (const rem of removedSections) {
+        await supabase
+          .from('sections')
+          .delete()
+          .eq('class_name', classData.name)
+          .eq('section_name', rem.sectionName)
+      }
+    } catch (err) {
+      console.warn('Failed syncing sections in Supabase:', err)
+    }
+
+    // 4. Update local storage cache
+    const classes = getStored<SchoolClass[]>(CLASSES_KEY, mockClasses)
+    const existingIdx = classes.findIndex(
+      (c) => c.name.toLowerCase() === classData.name.toLowerCase() || c.id === classData.id
+    )
+    if (existingIdx !== -1) {
+      classes[existingIdx] = classData
+    } else {
+      classes.push(classData)
+    }
+    setStored(CLASSES_KEY, classes)
+
+    // Sync sections in local storage
+    const remainingSections = existingAllSections.filter((s) => {
+      if (s.className !== classData.name) return true
+      return classData.sections.includes(s.sectionName)
+    })
+    newSections.forEach((ns) => {
+      const idx = remainingSections.findIndex((s) => s.id === ns.id)
+      if (idx !== -1) {
+        remainingSections[idx] = { ...remainingSections[idx], ...ns }
+      } else {
+        remainingSections.push(ns)
+      }
+    })
+    setStored(SECTIONS_KEY, remainingSections)
+
+    return classData
+  },
+
+  async addSectionToClass(className: string, sectionName: string): Promise<SchoolSection> {
+    const classes = await this.getClasses()
+    const targetClass = classes.find((c) => c.name.toLowerCase() === className.toLowerCase())
+    const upperSec = sectionName.trim().toUpperCase()
+
+    if (!targetClass) {
+      throw new Error(`Class ${className} does not exist. Please create the class first.`)
+    }
+
+    if (!targetClass.sections.includes(upperSec)) {
+      const updatedSections = [...targetClass.sections, upperSec].sort()
+      await this.addClass({
+        ...targetClass,
+        sections: updatedSections,
+      })
+    }
+
+    const sections = await this.getSections()
+    const found = sections.find((s) => s.className === className && s.sectionName === upperSec)
+    return (
+      found || {
+        id: `sec-${className.toLowerCase().replace(/[^a-z0-9]/g, '')}-${upperSec.toLowerCase()}`,
+        className,
+        sectionName: upperSec,
+        studentCount: 0,
+        streams: targetClass.streams,
+      }
+    )
+  },
+
+  async deleteSectionFromClass(className: string, sectionName: string): Promise<void> {
+    const classes = await this.getClasses()
+    const targetClass = classes.find((c) => c.name.toLowerCase() === className.toLowerCase())
+    if (!targetClass) return
+
+    const upperSec = sectionName.trim().toUpperCase()
+    const updatedSections = targetClass.sections.filter((s) => s !== upperSec)
+    await this.addClass({
+      ...targetClass,
+      sections: updatedSections,
+    })
+  },
+
+  async assignSectionStream(className: string, sectionName: string, stream: string): Promise<void> {
+    const classes = await this.getClasses()
+    const targetClass = classes.find((c) => c.name.toLowerCase() === className.toLowerCase())
+    if (!targetClass) throw new Error(`Class ${className} not found`)
+
+    const upperSec = sectionName.trim().toUpperCase()
+    const trimmedStream = stream.trim()
+
+    // 1. Update section stream mapping in storage
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+    sectionStreamsMap[`${targetClass.name}-${upperSec}`] = trimmedStream
+    setStored('drishti_section_streams', sectionStreamsMap)
+
+    // 2. Update available streams if new stream added
+    const currentStreams = targetClass.streams && targetClass.streams.length > 0
+      ? [...targetClass.streams]
+      : ['Non-Med', 'Med', 'Humanities', 'Commerce']
+    if (!currentStreams.includes(trimmedStream)) {
+      currentStreams.push(trimmedStream)
+    }
+
+    const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+    streamsMap[targetClass.name] = currentStreams
+    setStored('drishti_class_streams', streamsMap)
+
+    // 3. Ensure section is in targetClass.sections
+    if (!targetClass.sections.includes(upperSec)) {
+      targetClass.sections.push(upperSec)
+      targetClass.sections.sort()
+    }
+
+    // 4. Update Supabase classes table
+    const sectionObjects = targetClass.sections.map((sec) => ({
+      name: sec,
+      stream: sec === upperSec ? trimmedStream : sectionStreamsMap[`${targetClass.name}-${sec}`] || undefined,
+    }))
+
+    try {
+      const { error } = await supabase.from('classes').upsert({
+        id: targetClass.id,
+        name: targetClass.name,
+        grade_level: targetClass.gradeLevel,
+        sections: {
+          sections: sectionObjects,
+          availableStreams: currentStreams,
+        },
+      })
+      if (error) {
+        console.warn('Failed to assign section stream in Supabase:', error)
+      }
+    } catch (err) {
+      console.warn('Error in assignSectionStream Supabase update:', err)
+    }
+
+    // 5. Update local storage sections cache
+    const allSections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    const idx = allSections.findIndex((s) => s.className === targetClass.name && s.sectionName === upperSec)
+    if (idx !== -1) {
+      allSections[idx].stream = trimmedStream
+      allSections[idx].streams = currentStreams
+      setStored(SECTIONS_KEY, allSections)
+    }
+
+    // 6. Update local storage classes cache
+    targetClass.streams = currentStreams
+    const classIdx = classes.findIndex((c) => c.id === targetClass.id)
+    if (classIdx !== -1) {
+      classes[classIdx] = targetClass
+      setStored(CLASSES_KEY, classes)
+    }
+  },
+
+  async addStreamToClass(className: string, streamName: string): Promise<string[]> {
+    const classes = await this.getClasses()
+    const targetClass = classes.find((c) => c.name.toLowerCase() === className.toLowerCase())
+    if (!targetClass) throw new Error(`Class ${className} not found`)
+
+    const trimmed = streamName.trim()
+    const currentStreams = targetClass.streams && targetClass.streams.length > 0
+      ? [...targetClass.streams]
+      : ['Non-Med', 'Med', 'Humanities', 'Commerce']
+
+    if (!currentStreams.includes(trimmed)) {
+      currentStreams.push(trimmed)
+    }
+
+    const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+    streamsMap[targetClass.name] = currentStreams
+    setStored('drishti_class_streams', streamsMap)
+
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+    const sectionObjects = targetClass.sections.map((sec) => ({
+      name: sec,
+      stream: sectionStreamsMap[`${targetClass.name}-${sec}`] || undefined,
+    }))
+
+    try {
+      await supabase.from('classes').upsert({
+        id: targetClass.id,
+        name: targetClass.name,
+        grade_level: targetClass.gradeLevel,
+        sections: {
+          sections: sectionObjects,
+          availableStreams: currentStreams,
+        },
+      })
+    } catch (err) {
+      console.warn('Failed adding stream to class in Supabase:', err)
+    }
+
+    targetClass.streams = currentStreams
+    const classIdx = classes.findIndex((c) => c.id === targetClass.id)
+    if (classIdx !== -1) {
+      classes[classIdx] = targetClass
+      setStored(CLASSES_KEY, classes)
+    }
+
+    return currentStreams
   },
 }

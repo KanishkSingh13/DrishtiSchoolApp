@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -21,11 +21,24 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate()
-  const { login, quickLoginAs, isLoading } = useAuthStore()
+  const { user, isAuthenticated, login, quickLoginAs, isLoading } = useAuthStore()
   const [selectedRole, setSelectedRole] = useState<Role>('STUDENT')
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [isForgotSubmitted, setIsForgotSubmitted] = useState(false)
+
+  // If already authenticated with saved credentials, automatically direct to their dashboard
+  useEffect(() => {
+    if (isAuthenticated && user?.role) {
+      if (user.role === 'STUDENT') {
+        navigate('/student/dashboard', { replace: true })
+      } else if (user.role === 'TEACHER') {
+        navigate('/teacher/dashboard', { replace: true })
+      } else if (user.role === 'ADMIN') {
+        navigate('/admin/dashboard', { replace: true })
+      }
+    }
+  }, [isAuthenticated, user, navigate])
 
   const {
     register,

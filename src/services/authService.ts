@@ -105,12 +105,78 @@ export const authService = {
             .maybeSingle()
           studentDetails = student || mockStudents[0]
         } else if (profile.role === 'TEACHER') {
-          const { data: teacher } = await supabase
+          let { data: teacher } = await supabase
             .from('teachers')
             .select('*')
             .eq('user_id', profile.id)
             .maybeSingle()
-          teacherDetails = teacher || mockTeachers[0]
+
+          if (!teacher && profile.email) {
+            const { data: byEmail } = await supabase
+              .from('teachers')
+              .select('*')
+              .ilike('email', profile.email)
+              .maybeSingle()
+            teacher = byEmail
+          }
+
+          if (teacher) {
+            const isCT = Boolean(teacher.is_class_teacher ?? teacher.isClassTeacher)
+            const ctOf = teacher.class_teacher_of || teacher.classTeacherOf || undefined
+            let subAssigns = Array.isArray(teacher.subject_assignments)
+              ? teacher.subject_assignments
+              : Array.isArray(teacher.subjectAssignments)
+              ? teacher.subjectAssignments
+              : []
+
+            if (isCT && ctOf) {
+              const alreadyHas = subAssigns.some(
+                (sa: any) => sa.className === ctOf.className && sa.section === ctOf.section
+              )
+              if (!alreadyHas) {
+                const defaultSub = subAssigns[0]?.subject || 'Class In-Charge'
+                subAssigns = [{ subject: defaultSub, className: ctOf.className, section: ctOf.section }, ...subAssigns]
+              }
+            }
+
+            teacherDetails = {
+              id: teacher.id,
+              teacherId: teacher.teacher_id || teacher.teacherId || 'TCH-001',
+              name: teacher.name || profile.name,
+              email: teacher.email || profile.email,
+              phone: teacher.phone || profile.phone,
+              isClassTeacher: isCT,
+              classTeacherOf: ctOf,
+              subjectAssignments: subAssigns,
+              avatar: teacher.avatar || profile.avatar,
+              status: teacher.status || 'Active',
+              permissions: teacher.permissions || profile.permissions || {
+                canMarkAttendance: isCT,
+                canUploadAssignment: true,
+                canUploadExamMarks: true,
+                canUploadHomework: isCT,
+                canPublishNotice: isCT,
+              },
+            }
+          } else {
+            teacherDetails = {
+              id: profile.id,
+              teacherId: profile.login_id || 'TCH-001',
+              name: profile.name,
+              email: profile.email || '',
+              phone: profile.phone || '',
+              isClassTeacher: false,
+              subjectAssignments: [],
+              status: 'Active',
+              permissions: profile.permissions || {
+                canMarkAttendance: false,
+                canUploadAssignment: true,
+                canUploadExamMarks: true,
+                canUploadHomework: false,
+                canPublishNotice: false,
+              },
+            }
+          }
         }
 
         const user: User = {

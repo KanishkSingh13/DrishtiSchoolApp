@@ -24,12 +24,13 @@ export const TeacherDashboard: React.FC = () => {
   const { user } = useAuthStore()
   const teacher = user?.teacherDetails
 
-  const permissions = user?.permissions || {
-    canMarkAttendance: false,
+  const isCT = Boolean(teacher?.isClassTeacher)
+  const permissions = {
+    canMarkAttendance: isCT || Boolean(user?.permissions?.canMarkAttendance),
     canUploadAssignment: true,
     canUploadExamMarks: true,
-    canUploadHomework: false,
-    canPublishNotice: false,
+    canUploadHomework: isCT || Boolean(user?.permissions?.canUploadHomework),
+    canPublishNotice: isCT || Boolean(user?.permissions?.canPublishNotice),
   }
 
   const assignedClasses = teacher?.subjectAssignments || [

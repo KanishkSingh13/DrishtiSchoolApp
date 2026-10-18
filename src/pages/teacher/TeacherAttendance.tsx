@@ -22,10 +22,16 @@ export const TeacherAttendance: React.FC = () => {
   const navigate = useNavigate()
   const { user } = useAuthStore()
 
-  const canMarkAttendance = user?.permissions?.canMarkAttendance ?? true
+  const canMarkAttendance = Boolean(
+    user?.permissions?.canMarkAttendance || user?.teacherDetails?.isClassTeacher
+  )
 
-  const [selectedClass, setSelectedClass] = useState('Class X')
-  const [selectedSection, setSelectedSection] = useState('A')
+  const [selectedClass, setSelectedClass] = useState(
+    user?.teacherDetails?.classTeacherOf?.className || 'Class X'
+  )
+  const [selectedSection, setSelectedSection] = useState(
+    user?.teacherDetails?.classTeacherOf?.section || 'A'
+  )
   const [selectedDate, setSelectedDate] = useState('2026-09-20')
   const [roster, setRoster] = useState<ClassAttendanceStudent[]>(initialClassRoster)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)

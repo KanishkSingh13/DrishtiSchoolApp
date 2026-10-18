@@ -2,6 +2,25 @@ import { create } from 'zustand'
 import { User, Role, TeacherPermissions } from '../types'
 import { authService, mockUsers } from '../services/authService'
 
+const STORAGE_KEY = 'drishti_current_user'
+
+const getStoredUser = (): User | null => {
+  try {
+    const data = localStorage.getItem(STORAGE_KEY)
+    if (data) {
+      const parsed = JSON.parse(data) as User
+      if (parsed && parsed.id && parsed.role) {
+        return parsed
+      }
+    }
+  } catch (err) {
+    console.warn('Failed parsing saved user session:', err)
+  }
+  return null
+}
+
+const initialUser = getStoredUser()
+
 interface AuthState {
   user: User | null
   role: Role | null
@@ -17,13 +36,45 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: mockUsers['student1'], // Start with student demo for instant display
-  role: 'STUDENT',
-  isAuthenticated: true,
+  user: initialUser,
+  role: initialUser ? initialUser.role : null,
+  isAuthenticated: !!initialUser,
   isLoading: false,
-  activeClassSection: { className: 'Class X', section: 'A' },
+  activeClassSection:
+    initialUser?.role === 'STUDENT'
+      ? {
+          className: initialUser.studentDetails?.className || 'Class X',
+          section: initialUser.studentDetails?.section || 'A',
+        }
+      : initialUser?.teacherDetails?.classTeacherOf
+      ? initialUser.teacherDetails.classTeacherOf
+      : initialUser?.teacherDetails?.subjectAssignments?.[0]
+      ? {
+          className: initialUser.teacherDetails.subjectAssignments[0].className,
+          section: initialUser.teacherDetails.subjectAssignments[0].section,
+        }
+      : null,
 
-  setUser: (user) => set({ user, role: user?.role || null, isAuthenticated: !!user }),
+  setUser: (user) =>
+    set({
+      user,
+      role: user?.role || null,
+      isAuthenticated: !!user,
+      activeClassSection:
+        user?.role === 'STUDENT'
+          ? {
+              className: user.studentDetails?.className || 'Class X',
+              section: user.studentDetails?.section || 'A',
+            }
+          : user?.teacherDetails?.classTeacherOf
+          ? user.teacherDetails.classTeacherOf
+          : user?.teacherDetails?.subjectAssignments?.[0]
+          ? {
+              className: user.teacherDetails.subjectAssignments[0].className,
+              section: user.teacherDetails.subjectAssignments[0].section,
+            }
+          : null,
+    }),
 
   setRole: (role) => {
     const { user } = get()
@@ -43,10 +94,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
         activeClassSection:
           user.role === 'STUDENT'
-            ? { className: user.studentDetails?.className || 'Class X', section: user.studentDetails?.section || 'A' }
+            ? {
+                className: user.studentDetails?.className || 'Class X',
+                section: user.studentDetails?.section || 'A',
+              }
             : user.teacherDetails?.classTeacherOf
             ? user.teacherDetails.classTeacherOf
-            : { className: 'Class X', section: 'A' },
+            : user.teacherDetails?.subjectAssignments?.[0]
+            ? {
+                className: user.teacherDetails.subjectAssignments[0].className,
+                section: user.teacherDetails.subjectAssignments[0].section,
+              }
+            : null,
       })
       return user
     } finally {
@@ -58,7 +117,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true })
     try {
       const user = mockUsers[userKey]
-      localStorage.setItem('drishti_current_user', JSON.stringify(user))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
       set({
         user,
         role: user.role,
@@ -79,8 +138,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     set({ isLoading: true })
-    await authService.logout()
-    set({ user: null, role: null, isAuthenticated: false, isLoading: false })
+    try {
+      await authService.logout()
+    } finally {
+      localStorage.removeItem(STORAGE_KEY)
+      set({
+        user: null,
+        role: null,
+        isAuthenticated: false,
+        isLoading: false,
+        activeClassSection: null,
+      })
+    }
   },
 
   updateTeacherPermissions: (permissions) => {
@@ -91,7 +160,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         permissions,
         teacherDetails: user.teacherDetails ? { ...user.teacherDetails, permissions } : undefined,
       }
-      localStorage.setItem('drishti_current_user', JSON.stringify(updatedUser))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser))
       set({ user: updatedUser })
     }
   },

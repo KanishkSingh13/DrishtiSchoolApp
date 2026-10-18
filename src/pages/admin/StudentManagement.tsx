@@ -10,12 +10,13 @@ import { StudentCard } from '../../components/cards/StudentCard'
 import { EmptyState } from '../../components/common/EmptyState'
 import { AvatarUpload } from '../../components/common/AvatarUpload'
 import { adminService } from '../../services/adminService'
-import { StudentProfile } from '../../types'
+import { StudentProfile, SchoolClass } from '../../types'
 import { Plus, Users, KeyRound, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 export const StudentManagement: React.FC = () => {
   const [students, setStudents] = useState<StudentProfile[]>([])
+  const [availableClasses, setAvailableClasses] = useState<SchoolClass[]>([])
   const [search, setSearch] = useState('')
   const [selectedClass, setSelectedClass] = useState('ALL')
   const [selectedSection, setSelectedSection] = useState('ALL')
@@ -48,8 +49,12 @@ export const StudentManagement: React.FC = () => {
   }, [])
 
   const loadStudents = async () => {
-    const list = await adminService.getStudents()
+    const [list, classList] = await Promise.all([
+      adminService.getStudents(),
+      adminService.getClasses(),
+    ])
     setStudents(list)
+    setAvailableClasses(classList)
   }
 
   const handleOpenAdd = () => {
@@ -204,14 +209,28 @@ export const StudentManagement: React.FC = () => {
         <div className="flex items-center gap-2">
           <select
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value
+              setSelectedClass(val)
+              if ((val === 'Class XI' || val === 'Class XII') && selectedSection === 'C') {
+                setSelectedSection('ALL')
+              }
+            }}
             className="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
           >
             <option value="ALL">All Classes</option>
-            <option value="Class IX">Class IX</option>
-            <option value="Class X">Class X</option>
-            <option value="Class XI">Class XI</option>
-            <option value="Class XII">Class XII</option>
+            {availableClasses.length > 0 ? (
+              availableClasses.map((c) => (
+                <option key={c.id} value={c.name}>{c.name}</option>
+              ))
+            ) : (
+              <>
+                <option value="Class IX">Class IX</option>
+                <option value="Class X">Class X</option>
+                <option value="Class XI">Class XI</option>
+                <option value="Class XII">Class XII</option>
+              </>
+            )}
           </select>
 
           <select
@@ -222,7 +241,9 @@ export const StudentManagement: React.FC = () => {
             <option value="ALL">All Sections</option>
             <option value="A">Section A</option>
             <option value="B">Section B</option>
-            <option value="C">Section C</option>
+            {selectedClass !== 'Class XI' && selectedClass !== 'Class XII' && (
+              <option value="C">Section C</option>
+            )}
           </select>
         </div>
       </Card>
@@ -299,26 +320,56 @@ export const StudentManagement: React.FC = () => {
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Class</label>
               <select
                 value={className}
-                onChange={(e) => setClassName(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setClassName(val)
+                  if ((val === 'Class XI' || val === 'Class XII') && section !== 'A' && section !== 'B') {
+                    setSection('A')
+                  }
+                }}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
               >
-                <option value="Class IX">Class IX</option>
-                <option value="Class X">Class X</option>
-                <option value="Class XI">Class XI</option>
-                <option value="Class XII">Class XII</option>
+                {availableClasses.length > 0 ? (
+                  availableClasses.map((c) => (
+                    <option key={c.id} value={c.name}>{c.name}</option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Class IX">Class IX</option>
+                    <option value="Class X">Class X</option>
+                    <option value="Class XI">Class XI</option>
+                    <option value="Class XII">Class XII</option>
+                  </>
+                )}
               </select>
             </div>
 
             <div className="space-y-1 text-left">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Section</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Section</label>
+                {(className === 'Class XI' || className === 'Class XII') && (
+                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                    A & B Only
+                  </span>
+                )}
+              </div>
               <select
                 value={section}
                 onChange={(e) => setSection(e.target.value)}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
               >
-                <option value="A">Section A</option>
-                <option value="B">Section B</option>
-                <option value="C">Section C</option>
+                {(className === 'Class XI' || className === 'Class XII') ? (
+                  <>
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                  </>
+                )}
               </select>
             </div>
 

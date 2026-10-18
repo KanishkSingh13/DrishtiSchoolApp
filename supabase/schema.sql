@@ -41,7 +41,8 @@ CREATE TABLE classes (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   grade_level INT NOT NULL,
-  sections JSONB NOT NULL DEFAULT '[]'
+  sections JSONB NOT NULL DEFAULT '[]',
+  streams JSONB DEFAULT '[]'
 );
 
 CREATE TABLE sections (
@@ -50,7 +51,8 @@ CREATE TABLE sections (
   section_name TEXT NOT NULL,
   class_teacher_name TEXT,
   class_teacher_id TEXT,
-  student_count INT DEFAULT 0
+  student_count INT DEFAULT 0,
+  streams JSONB DEFAULT '[]'
 );
 
 CREATE TABLE subjects (
@@ -245,20 +247,24 @@ INSERT INTO profiles (id, login_id, name, email, phone, role, avatar, permission
 ('a0000000-0000-0000-0000-000000000004', 'admin1', 'Dr. Sunita Rao', 'principal@drishti.edu.in', '+91 98999 11223', 'ADMIN', 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=150&auto=format&fit=crop&q=80', NULL);
 
 -- 4.2 Classes
-INSERT INTO classes (id, name, grade_level, sections) VALUES
-('cls-9', 'Class IX', 9, '["A", "B", "C"]'),
-('cls-10', 'Class X', 10, '["A", "B", "C"]'),
-('cls-11', 'Class XI', 11, '["A", "B"]'),
-('cls-12', 'Class XII', 12, '["A", "B"]');
+INSERT INTO classes (id, name, grade_level, sections, streams) VALUES
+('cls-9', 'Class IX', 9, '["A", "B", "C"]', '[]'),
+('cls-10', 'Class X', 10, '["A", "B", "C"]', '[]'),
+('cls-11', 'Class XI', 11, '["A", "B"]', '["Non-Med", "Med", "Humanities", "Commerce"]'),
+('cls-12', 'Class XII', 12, '["A", "B"]', '["Non-Med", "Med", "Humanities", "Commerce"]');
 
 -- 4.3 Sections
-INSERT INTO sections (id, class_name, section_name, class_teacher_name, class_teacher_id, student_count) VALUES
-('sec-10a', 'Class X', 'A', 'Ms. Anita Sharma', 't-201', 42),
-('sec-10b', 'Class X', 'B', 'Mr. Arvind Saxena', 't-205', 40),
-('sec-10c', 'Class X', 'C', 'Mrs. Neha Kaushik', 't-206', 38),
-('sec-9a', 'Class IX', 'A', 'Mr. Rakesh Menon', 't-207', 41),
-('sec-9b', 'Class IX', 'B', 'Mrs. Sunita Verma', 't-203', 39),
-('sec-9c', 'Class IX', 'C', 'Mr. Pradeep Joshi', 't-208', 40);
+INSERT INTO sections (id, class_name, section_name, class_teacher_name, class_teacher_id, student_count, streams) VALUES
+('sec-10a', 'Class X', 'A', 'Ms. Anita Sharma', 't-201', 42, '[]'),
+('sec-10b', 'Class X', 'B', 'Mr. Arvind Saxena', 't-205', 40, '[]'),
+('sec-10c', 'Class X', 'C', 'Mrs. Neha Kaushik', 't-206', 38, '[]'),
+('sec-9a', 'Class IX', 'A', 'Mr. Rakesh Menon', 't-207', 41, '[]'),
+('sec-9b', 'Class IX', 'B', 'Mrs. Sunita Verma', 't-203', 39, '[]'),
+('sec-9c', 'Class IX', 'C', 'Mr. Pradeep Joshi', 't-208', 40, '[]'),
+('sec-11a', 'Class XI', 'A', 'Dr. Meenakshi Sundaram', 't-209', 35, '["Non-Med", "Med", "Humanities", "Commerce"]'),
+('sec-11b', 'Class XI', 'B', 'Mr. Tarun Gill', 't-210', 36, '["Non-Med", "Med", "Humanities", "Commerce"]'),
+('sec-12a', 'Class XII', 'A', 'Mrs. Geeta Batra', 't-211', 34, '["Non-Med", "Med", "Humanities", "Commerce"]'),
+('sec-12b', 'Class XII', 'B', 'Mr. Harish Chander', 't-212', 35, '["Non-Med", "Med", "Humanities", "Commerce"]');
 
 -- 4.4 Subjects
 INSERT INTO subjects (id, name, code, category) VALUES
@@ -310,3 +316,66 @@ INSERT INTO timetable_slots (id, role_type, period, start_time, end_time, subjec
 ('tt-3', 'STUDENT', 3, '09:40', '10:25', 'English Language', 'Mrs. Sunita Verma', 'Room 102', 'Class X', 'A'),
 ('tt-4', 'STUDENT', 4, '10:45', '11:30', 'Social Science', 'Mr. Vikram Singh', 'Room 102', 'Class X', 'A'),
 ('tt-5', 'STUDENT', 5, '11:35', '12:20', 'Hindi Course-A', 'Mrs. Neha Kaushik', 'Room 102', 'Class X', 'A');
+
+-- ==============================================================================
+-- 5. CLASS TEACHER PERKS & SECTION ALLOCATION HELPER
+-- ==============================================================================
+-- Function to safely assign class teacher with perks in Supabase
+-- Can be called by Admin: SELECT assign_class_teacher('t-201', 'Class X', 'A');
+CREATE OR REPLACE FUNCTION assign_class_teacher(
+  p_teacher_id TEXT,
+  p_class_name TEXT,
+  p_section_name TEXT
+) RETURNS VOID AS $$
+DECLARE
+  v_teacher_name TEXT;
+  v_user_id UUID;
+BEGIN
+  -- Get teacher details
+  SELECT name, user_id INTO v_teacher_name, v_user_id FROM teachers WHERE id = p_teacher_id;
+  
+  -- 1. Unassign any other teacher previously holding this section
+  UPDATE teachers
+  SET is_class_teacher = false,
+      class_teacher_of = NULL,
+      permissions = jsonb_set(
+        jsonb_set(COALESCE(permissions, '{}'::jsonb), '{canMarkAttendance}', 'false'::jsonb),
+        '{canUploadHomework}', 'false'::jsonb
+      )
+  WHERE is_class_teacher = true
+    AND class_teacher_of->>'className' = p_class_name
+    AND class_teacher_of->>'section' = p_section_name
+    AND id != p_teacher_id;
+
+  -- 2. Clear previous section held by this teacher (if any)
+  UPDATE sections
+  SET class_teacher_name = NULL, class_teacher_id = NULL
+  WHERE class_teacher_id = p_teacher_id;
+
+  -- 3. Assign new section
+  UPDATE sections
+  SET class_teacher_name = v_teacher_name, class_teacher_id = p_teacher_id
+  WHERE class_name = p_class_name AND section_name = p_section_name;
+
+  -- 4. Grant perks to teacher
+  UPDATE teachers
+  SET is_class_teacher = true,
+      class_teacher_of = json_build_object('className', p_class_name, 'section', p_section_name)::jsonb,
+      permissions = jsonb_set(
+        jsonb_set(
+          jsonb_set(COALESCE(permissions, '{}'::jsonb), '{canMarkAttendance}', 'true'::jsonb),
+          '{canUploadHomework}', 'true'::jsonb
+        ),
+        '{canPublishNotice}', 'true'::jsonb
+      )
+  WHERE id = p_teacher_id;
+
+  -- 5. Sync profile permissions if linked
+  IF v_user_id IS NOT NULL THEN
+    UPDATE profiles
+    SET permissions = (SELECT permissions FROM teachers WHERE id = p_teacher_id)
+    WHERE id = v_user_id;
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+

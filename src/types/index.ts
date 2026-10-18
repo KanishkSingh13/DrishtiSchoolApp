@@ -193,11 +193,14 @@ export interface TimetableSlot {
   section?: string
 }
 
+export type SeniorSecondaryStream = 'Non-Med' | 'Med' | 'Humanities' | 'Commerce'
+
 export interface SchoolClass {
   id: string
   name: string
   gradeLevel: number
   sections: string[]
+  streams?: string[]
 }
 
 export interface SchoolSection {
@@ -207,6 +210,8 @@ export interface SchoolSection {
   classTeacherName?: string
   classTeacherId?: string
   studentCount: number
+  streams?: string[]
+  stream?: string
 }
 
 export interface SchoolSubject {
