@@ -128,11 +128,16 @@ export const adminService = {
         ],
       }
     } catch {
+      const localClasses = getStored<SchoolClass[]>(CLASSES_KEY, mockClasses)
+      const localSections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+      const localStudents = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
+      const localTeachers = getStored<TeacherProfile[]>(TEACHERS_KEY, mockTeachers)
+
       return {
-        totalStudents: 1240,
-        totalTeachers: 68,
-        totalClasses: 12,
-        totalSections: 36,
+        totalStudents: localStudents.length || 1240,
+        totalTeachers: localTeachers.length || 68,
+        totalClasses: localClasses.length,
+        totalSections: localSections.length,
         todayAttendanceRate: 92.4,
         attendanceTrend: [
           { day: 'Mon', rate: 94.2 },
@@ -1242,6 +1247,41 @@ export const adminService = {
       ...targetClass,
       sections: updatedSections,
     })
+  },
+
+  async deleteClass(className: string): Promise<void> {
+    try {
+      // 1. Delete all sections for this class from Supabase
+      await supabase.from('sections').delete().eq('class_name', className)
+
+      // 2. Delete class from Supabase classes table
+      await supabase.from('classes').delete().eq('name', className)
+    } catch (err) {
+      console.warn('Failed deleting class from Supabase:', err)
+    }
+
+    // 3. Update localStorage classes
+    const classes = getStored<SchoolClass[]>(CLASSES_KEY, mockClasses)
+    const updatedClasses = classes.filter((c) => c.name.toLowerCase() !== className.toLowerCase())
+    setStored(CLASSES_KEY, updatedClasses)
+
+    // 4. Update localStorage sections
+    const sections = getStored<SchoolSection[]>(SECTIONS_KEY, mockSections)
+    const updatedSections = sections.filter((s) => s.className.toLowerCase() !== className.toLowerCase())
+    setStored(SECTIONS_KEY, updatedSections)
+
+    // 5. Clean up stream caches
+    const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
+    delete streamsMap[className]
+    setStored('drishti_class_streams', streamsMap)
+
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+    Object.keys(sectionStreamsMap).forEach((key) => {
+      if (key.startsWith(`${className}-`)) {
+        delete sectionStreamsMap[key]
+      }
+    })
+    setStored('drishti_section_streams', sectionStreamsMap)
   },
 
   async assignSectionStream(className: string, sectionName: string, stream: string): Promise<void> {

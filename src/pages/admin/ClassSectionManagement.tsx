@@ -60,6 +60,9 @@ export const ClassSectionManagement: React.FC = () => {
 
   // Add / Configure Academic Class state
   const [selectedStandardClass, setSelectedStandardClass] = useState<StandardClassMeta>(ALL_STANDARD_CLASSES[0])
+  const [isCustomClassMode, setIsCustomClassMode] = useState(false)
+  const [customClassNameInput, setCustomClassNameInput] = useState('')
+  const [customGradeLevelInput, setCustomGradeLevelInput] = useState<number>(1)
   const [newClassSections, setNewClassSections] = useState<string[]>(['A', 'B', 'C', 'D'])
   const [newSectionCustomInput, setNewSectionCustomInput] = useState('')
   const [newClassStreams, setNewClassStreams] = useState<string[]>(['Non-Med', 'Med', 'Humanities', 'Commerce'])
@@ -131,6 +134,9 @@ export const ClassSectionManagement: React.FC = () => {
 
   // Open modal to configure or add a class
   const handleOpenAddClass = (initialClassMeta?: StandardClassMeta) => {
+    setIsCustomClassMode(false)
+    setCustomClassNameInput('')
+    setCustomGradeLevelInput(1)
     const targetMeta = initialClassMeta || ALL_STANDARD_CLASSES[0]
     handleSelectClassPreset(targetMeta)
     setIsAddClassOpen(true)
@@ -138,6 +144,7 @@ export const ClassSectionManagement: React.FC = () => {
 
   // Selecting a class level automatically configures defaults without typing class title or grade level
   const handleSelectClassPreset = (meta: StandardClassMeta) => {
+    setIsCustomClassMode(false)
     setSelectedStandardClass(meta)
     const existing = classes.find((c) => c.name.toLowerCase() === meta.name.toLowerCase())
 
@@ -225,18 +232,31 @@ export const ClassSectionManagement: React.FC = () => {
       return
     }
 
-    const isSenior = selectedStandardClass.gradeLevel >= 11
+    const classNameToSave = isCustomClassMode
+      ? customClassNameInput.trim()
+      : selectedStandardClass.name
+
+    if (!classNameToSave) {
+      toast.error('Please enter a valid class name.')
+      return
+    }
+
+    const gradeLevelToSave = isCustomClassMode
+      ? customGradeLevelInput
+      : selectedStandardClass.gradeLevel
+
+    const isSenior = gradeLevelToSave >= 11
     setIsSubmittingClass(true)
     try {
       await adminService.addClass({
-        name: selectedStandardClass.name,
-        gradeLevel: selectedStandardClass.gradeLevel,
+        name: classNameToSave,
+        gradeLevel: gradeLevelToSave,
         sections: newClassSections,
         streams: isSenior ? newClassStreams : undefined,
       })
 
       toast.success('Academic Class & Sections Saved in Database!', {
-        description: `${selectedStandardClass.name} configured with sections ${newClassSections.join(
+        description: `${classNameToSave} configured with sections ${newClassSections.join(
           ', '
         )}${isSenior ? ` and ${newClassStreams.length} stream(s)` : ''}.`,
       })
@@ -292,6 +312,22 @@ export const ClassSectionManagement: React.FC = () => {
       await loadAll()
     } catch (err: any) {
       toast.error(err?.message || 'Failed to remove section.')
+    }
+  }
+
+  const handleDeleteClass = async (className: string) => {
+    if (!confirm(`Are you sure you want to delete entire ${className} and all its sections? This will update the database.`)) {
+      return
+    }
+    try {
+      await adminService.deleteClass(className)
+      toast.success(`${className} and its sections deleted successfully from database.`)
+      if (selectedClassFilter === className) {
+        setSelectedClassFilter('ALL')
+      }
+      await loadAll()
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete class.')
     }
   }
 
@@ -503,33 +539,52 @@ export const ClassSectionManagement: React.FC = () => {
             const isSelected = selectedClassFilter === cls.name
 
             return (
-              <button
+              <div
                 key={cls.id}
-                onClick={() => setSelectedClassFilter(cls.name)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 border ${
-                  isSelected
-                    ? 'bg-brand-500 text-white border-brand-500 shadow-xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                }`}
+                className="inline-flex items-center rounded-xl shrink-0 group relative"
               >
-                <span>{cls.name}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                <button
+                  type="button"
+                  onClick={() => setSelectedClassFilter(cls.name)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
+                    isSelected
+                      ? 'bg-brand-500 text-white border-brand-500 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {cls.sections.length} {cls.sections.length === 1 ? 'Sec' : 'Secs'}
-                </span>
-                {isSenior && (
+                  <span>{cls.name}</span>
                   <span
-                    className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold uppercase ${
-                      isSelected ? 'bg-white/25 text-white' : 'bg-purple-100 text-purple-800'
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    Senior Sec
+                    {cls.sections.length} {cls.sections.length === 1 ? 'Sec' : 'Secs'}
                   </span>
-                )}
-              </button>
+                  {isSenior && (
+                    <span
+                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold uppercase ${
+                        isSelected ? 'bg-white/25 text-white' : 'bg-purple-100 text-purple-800'
+                      }`}
+                    >
+                      Senior Sec
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDeleteClass(cls.name)
+                  }}
+                  className={`ml-0.5 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 transition-all text-slate-400 ${
+                    isSelected ? 'opacity-80 text-rose-500 bg-white/20' : ''
+                  }`}
+                  title={`Delete ${cls.name}`}
+                  aria-label={`Delete ${cls.name}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )
           })}
         </div>
@@ -773,7 +828,7 @@ export const ClassSectionManagement: React.FC = () => {
               </div>
               <div className="grid grid-cols-4 gap-1.5">
                 {ALL_STANDARD_CLASSES.slice(8).map((meta) => {
-                  const isSelected = selectedStandardClass.name === meta.name
+                  const isSelected = !isCustomClassMode && selectedStandardClass.name === meta.name
                   const exists = classes.some((c) => c.name.toLowerCase() === meta.name.toLowerCase())
                   const isSenior = meta.gradeLevel >= 11
                   return (
@@ -799,29 +854,88 @@ export const ClassSectionManagement: React.FC = () => {
                   )
                 })}
               </div>
+
+              {/* Or Create Custom / Other Class */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomClassMode(true)
+                    if (!customClassNameInput) {
+                      setCustomClassNameInput('Pre-Primary')
+                    }
+                  }}
+                  className={`w-full py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-between ${
+                    isCustomClassMode
+                      ? 'bg-brand-50 border-brand-500 text-brand-700 ring-2 ring-brand-300'
+                      : 'bg-slate-50 border-dashed border-slate-300 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span>Or define a Custom Class (e.g. Pre-Primary, Nursery, KG, Class XIII)</span>
+                  </span>
+                  {isCustomClassMode && (
+                    <span className="text-[10px] uppercase font-black px-1.5 py-0.5 rounded bg-brand-200 text-brand-900">
+                      Active
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Active Class Highlight Banner */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-brand-500 text-white flex items-center justify-center font-black text-sm">
-                {selectedStandardClass.roman}
+          {isCustomClassMode ? (
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase text-amber-900 flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-amber-600" />
+                  Custom Class Details
+                </span>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-200 text-amber-900">
+                  {newClassSections.length} Sections Selected
+                </span>
               </div>
-              <div>
-                <h4 className="text-sm font-black text-slate-900">
-                  {selectedStandardClass.name}
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Grade Level: <span className="font-bold text-slate-700">{selectedStandardClass.gradeLevel}</span> •{' '}
-                  {selectedStandardClass.gradeLevel >= 11 ? 'Senior Secondary Curriculum' : 'General Academic Curriculum'}
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Class Name"
+                  placeholder="e.g. Nursery, KG, Class Prep, Class XIII"
+                  value={customClassNameInput}
+                  onChange={(e) => setCustomClassNameInput(e.target.value)}
+                  required
+                />
+                <Input
+                  type="number"
+                  label="Grade Level (Numeric)"
+                  placeholder="0, 1, 13..."
+                  value={customGradeLevelInput}
+                  onChange={(e) => setCustomGradeLevelInput(parseInt(e.target.value, 10) || 0)}
+                  required
+                />
               </div>
             </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-100 text-brand-800">
-              {newClassSections.length} Sections Selected
-            </span>
-          </div>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-brand-500 text-white flex items-center justify-center font-black text-sm">
+                  {selectedStandardClass.roman}
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-slate-900">
+                    {selectedStandardClass.name}
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Grade Level: <span className="font-bold text-slate-700">{selectedStandardClass.gradeLevel}</span> •{' '}
+                    {selectedStandardClass.gradeLevel >= 11 ? 'Senior Secondary Curriculum' : 'General Academic Curriculum'}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-100 text-brand-800">
+                {newClassSections.length} Sections Selected
+              </span>
+            </div>
+          )}
 
           {/* Sections Configuration Block */}
           <div className="space-y-3 text-left pt-2 border-t border-slate-100">
