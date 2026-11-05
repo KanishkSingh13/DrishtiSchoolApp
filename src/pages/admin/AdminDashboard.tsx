@@ -35,7 +35,7 @@ export const AdminDashboard: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Administrative Command Center"
-        subtitle="Drishti Vidya Mandir • Real-time Institutional Overview"
+        subtitle="Drishti School • Real-time Institutional Overview"
         actions={
           <div className="flex items-center gap-2">
             <Button

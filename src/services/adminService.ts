@@ -26,6 +26,27 @@ function setStored<T>(key: string, val: T): void {
   localStorage.setItem(key, JSON.stringify(val))
 }
 
+function compareRollNo(a: string, b: string): number {
+  const numA = parseInt(a, 10)
+  const numB = parseInt(b, 10)
+  if (!isNaN(numA) && !isNaN(numB)) {
+    return numA - numB
+  }
+  return a.localeCompare(b, undefined, { numeric: true })
+}
+
+function sortStudentsByRollAndClass(list: StudentProfile[]): StudentProfile[] {
+  return [...list].sort((a, b) => {
+    if (a.className !== b.className) {
+      return a.className.localeCompare(b.className, undefined, { numeric: true })
+    }
+    if (a.section !== b.section) {
+      return a.section.localeCompare(b.section, undefined, { numeric: true })
+    }
+    return compareRollNo(a.rollNo, b.rollNo)
+  })
+}
+
 // Helpers to map Supabase snake_case to TypeScript camelCase
 function mapDbStudentToProfile(row: any): StudentProfile {
   return {
@@ -142,6 +163,7 @@ export const adminService = {
       const { data, error } = await query
       if (!error && data && data.length > 0) {
         let list = data.map(mapDbStudentToProfile)
+        list = sortStudentsByRollAndClass(list)
         if (params?.search && params.search.trim()) {
           const q = params.search.toLowerCase()
           list = list.filter((s) => s.name.toLowerCase().includes(q) || s.rollNo.includes(q) || s.studentId.toLowerCase().includes(q))
@@ -155,6 +177,7 @@ export const adminService = {
 
     // Local fallback
     let list = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
+    list = sortStudentsByRollAndClass(list)
     if (params?.className && params.className !== 'ALL') {
       list = list.filter((s) => s.className === params.className)
     }
@@ -174,7 +197,7 @@ export const adminService = {
     const password = data.password?.trim() || 'student123'
 
     try {
-      // 1. Create student profile in profiles table with custom login_id and password
+      // 1. Create or link student profile in profiles table
       const profileData: any = {
         login_id: loginId,
         name: data.name,
@@ -186,29 +209,53 @@ export const adminService = {
 
       let profileId: string | null = null
 
-      // Try with password column first, fallback without password if column not yet migrated
-      const { data: createdProfile, error: profileErr } = await supabase
+      // Check if profile with this login_id already exists (e.g. from a prior incomplete attempt)
+      const { data: existingProf } = await supabase
         .from('profiles')
-        .insert({ ...profileData, password })
-        .select()
+        .select('id')
+        .eq('login_id', loginId)
         .maybeSingle()
 
-      if (profileErr) {
-        const { data: fallbackProfile } = await supabase
+      if (existingProf) {
+        profileId = existingProf.id
+      } else {
+        const { data: createdProfile, error: profileErr } = await supabase
           .from('profiles')
-          .insert(profileData)
+          .insert({ ...profileData, password })
           .select()
           .maybeSingle()
-        profileId = fallbackProfile?.id || null
-      } else {
-        profileId = createdProfile?.id || null
+
+        if (profileErr) {
+          // If collision on email or password, retry with unique suffix
+          const fallbackLoginId = `${loginId}_${Date.now().toString().slice(-4)}`
+          const { data: fallbackProfile } = await supabase
+            .from('profiles')
+            .insert({ ...profileData, login_id: fallbackLoginId, password })
+            .select()
+            .maybeSingle()
+          profileId = fallbackProfile?.id || null
+        } else {
+          profileId = createdProfile?.id || null
+        }
       }
 
-      // 2. Insert into students table with user_id
-      await supabase.from('students').insert({
+      // 2. Ensure student_id is unique
+      let studentIdToInsert = data.studentId
+      const { data: existingStudentWithId } = await supabase
+        .from('students')
+        .select('id')
+        .eq('student_id', studentIdToInsert)
+        .maybeSingle()
+
+      if (existingStudentWithId) {
+        studentIdToInsert = `STU-2026-${Date.now().toString().slice(-6)}`
+      }
+
+      // 3. Insert into students table with user_id
+      const { error: studentErr } = await supabase.from('students').insert({
         id,
         user_id: profileId,
-        student_id: data.studentId,
+        student_id: studentIdToInsert,
         name: data.name,
         roll_no: data.rollNo,
         class_name: data.className,
@@ -223,12 +270,38 @@ export const adminService = {
         attendance_rate: 100.0,
         avatar: data.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
       })
-    } catch (err) {
+
+      if (studentErr) {
+        console.error('Failed to insert student in Supabase:', studentErr)
+        throw new Error(studentErr.message || 'Database insert failed')
+      }
+
+      // 4. Update student count in sections table
+      try {
+        const cleanSectionLetter = data.section.includes(' ') ? data.section.split(' ')[1] : data.section
+        const { count: enrolledCount } = await supabase
+          .from('students')
+          .select('*', { count: 'exact', head: true })
+          .eq('class_name', data.className)
+          .or(`section.eq.${data.section},section.eq.${cleanSectionLetter}`)
+
+        if (enrolledCount !== null && enrolledCount !== undefined) {
+          await supabase
+            .from('sections')
+            .update({ student_count: enrolledCount })
+            .eq('class_name', data.className)
+            .or(`section_name.eq.${data.section},section_name.eq.${cleanSectionLetter}`)
+        }
+      } catch (cntErr) {
+        console.warn('Failed updating section student count:', cntErr)
+      }
+    } catch (err: any) {
       console.warn('Failed to insert student in Supabase:', err)
+      throw err
     }
 
-    // Also update local storage
-    const list = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
+    // Also update local storage (keep sorted by roll number)
+    let list = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
     const newStudent: StudentProfile = {
       ...data,
       id,
@@ -236,7 +309,8 @@ export const adminService = {
       attendanceRate: 100.0,
       avatar: data.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
     }
-    list.unshift(newStudent)
+    list.push(newStudent)
+    list = sortStudentsByRollAndClass(list)
     setStored(STUDENTS_KEY, list)
     return newStudent
   },
@@ -331,12 +405,13 @@ export const adminService = {
       console.warn('Failed updating student in Supabase:', err)
     }
 
-    const list = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
+    let list = getStored<StudentProfile[]>(STUDENTS_KEY, mockStudents)
     const index = list.findIndex((s) => s.id === id)
     if (index !== -1) {
       list[index] = { ...list[index], ...updates }
+      list = sortStudentsByRollAndClass(list)
       setStored(STUDENTS_KEY, list)
-      return list[index]
+      return list.find((s) => s.id === id) || list[index]
     }
     throw new Error('Student not found')
   },
@@ -760,11 +835,17 @@ export const adminService = {
   },
 
   async getSections(): Promise<SchoolSection[]> {
+    // Ensure classes and section-to-stream mappings are freshly synchronized from Supabase
+    await this.getClasses()
     const streamsMap = getStored<Record<string, string[]>>('drishti_class_streams', {})
     const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
 
     try {
-      const { data, error } = await supabase.from('sections').select('*')
+      const [{ data, error }, { data: enrolledStudents }] = await Promise.all([
+        supabase.from('sections').select('*'),
+        supabase.from('students').select('class_name, section'),
+      ])
+
       if (!error && data && data.length > 0) {
         const list = data.map((s) => {
           const isSeniorSecondary = s.class_name === 'Class XI' || s.class_name === 'Class XII'
@@ -773,13 +854,24 @@ export const adminService = {
             (isSeniorSecondary ? ['Non-Med', 'Med', 'Humanities', 'Commerce'] : undefined)
           const assignedStream = sectionStreamsMap[`${s.class_name}-${s.section_name}`] || s.stream
 
+          // Calculate real enrolled student count from students table
+          const liveCount = enrolledStudents
+            ? enrolledStudents.filter(
+                (st) =>
+                  st.class_name === s.class_name &&
+                  (st.section === s.section_name ||
+                    st.section.endsWith(` ${s.section_name}`) ||
+                    st.section.endsWith(`-${s.section_name}`))
+              ).length
+            : (s.student_count ?? 0)
+
           return {
             id: s.id,
             className: s.class_name,
             sectionName: s.section_name,
             classTeacherName: s.class_teacher_name,
             classTeacherId: s.class_teacher_id,
-            studentCount: s.student_count ?? 0,
+            studentCount: liveCount,
             streams: effectiveStreams,
             stream: assignedStream,
           }
@@ -1131,6 +1223,21 @@ export const adminService = {
 
     const upperSec = sectionName.trim().toUpperCase()
     const updatedSections = targetClass.sections.filter((s) => s !== upperSec)
+
+    try {
+      await supabase
+        .from('sections')
+        .delete()
+        .eq('class_name', className)
+        .eq('section_name', upperSec)
+    } catch (err) {
+      console.warn('Failed deleting section from Supabase sections table:', err)
+    }
+
+    const sectionStreamsMap = getStored<Record<string, string>>('drishti_section_streams', {})
+    delete sectionStreamsMap[`${className}-${upperSec}`]
+    setStored('drishti_section_streams', sectionStreamsMap)
+
     await this.addClass({
       ...targetClass,
       sections: updatedSections,

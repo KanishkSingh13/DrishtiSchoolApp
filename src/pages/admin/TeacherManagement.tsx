@@ -7,7 +7,7 @@ import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { SearchBar } from '../../components/common/SearchBar'
 import { adminService } from '../../services/adminService'
-import { TeacherProfile, SchoolSection } from '../../types'
+import { TeacherProfile, SchoolSection, SubjectAssignment } from '../../types'
 import {
   Plus,
   Mail,
@@ -21,13 +21,56 @@ import {
   AlertTriangle,
   Sparkles,
   Users,
+  PlusCircle,
+  X,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
-export const formatSectionShort = (className: string, sectionName: string): string => {
+export const formatSectionShort = (
+  className: string,
+  sectionName: string,
+  stream?: string
+): string => {
   const shortClass = className.replace(/^Class\s+/i, '')
+  const isSenior =
+    className === 'Class XI' ||
+    className === 'Class XII' ||
+    shortClass === 'XI' ||
+    shortClass === 'XII'
+
+  if (isSenior) {
+    if (stream) {
+      return `${shortClass}-${stream}-${sectionName}`
+    }
+    const match = sectionName.match(/^(.*?)\s+([A-Z])$/i)
+    if (match) {
+      return `${shortClass}-${match[1]}-${match[2]}`
+    }
+    return `${shortClass}-${sectionName}`
+  }
   return `${shortClass}-${sectionName}`
+}
+
+export const formatSectionLabel = (
+  className: string,
+  sectionName: string,
+  stream?: string
+): string => {
+  const shortCode = formatSectionShort(className, sectionName, stream)
+  const isSenior =
+    className === 'Class XI' ||
+    className === 'Class XII' ||
+    className.includes('XI') ||
+    className.includes('XII')
+
+  if (isSenior) {
+    const streamName = stream || (sectionName.includes(' ') ? sectionName.split(' ')[0] : '')
+    const cleanSec = stream ? sectionName : (sectionName.includes(' ') ? sectionName.split(' ')[1] : sectionName)
+    const streamDisplay = streamName ? `${streamName} ${cleanSec}` : `Section ${sectionName}`
+    return `${shortCode} (${className} - ${streamDisplay})`
+  }
+  return `${shortCode} (${className} - Section ${sectionName})`
 }
 
 export const TeacherManagement: React.FC = () => {
@@ -47,6 +90,13 @@ export const TeacherManagement: React.FC = () => {
   const [phone, setPhone] = useState('')
   const [primarySubject, setPrimarySubject] = useState('Mathematics')
   const [classTeacherSelection, setClassTeacherSelection] = useState<string>('none') // 'none' or `${className}|${sectionName}`
+  const [subjectTeacherAssignments, setSubjectTeacherAssignments] = useState<SubjectAssignment[]>([])
+
+  // Available subjects for subject-teacher assignment dropdown
+  const AVAILABLE_SUBJECTS = [
+    'Mathematics', 'Science', 'English Language & Lit', 'Social Science',
+    'Hindi Course-A', 'Information Technology', 'Art & Design',
+  ]
 
   useEffect(() => {
     loadData()
@@ -61,12 +111,17 @@ export const TeacherManagement: React.FC = () => {
     setSections(sectionList)
   }
 
+  const getStreamForSection = (clsName: string, secName: string) => {
+    return sections.find((s) => s.className === clsName && s.sectionName === secName)?.stream
+  }
+
   const handleOpenAdd = () => {
     setName('')
     setEmail('')
     setPhone('')
     setPrimarySubject('Mathematics')
     setClassTeacherSelection('none')
+    setSubjectTeacherAssignments([])
     setIsAddModalOpen(true)
   }
 
@@ -78,8 +133,15 @@ export const TeacherManagement: React.FC = () => {
     setPrimarySubject(t.subjectAssignments[0]?.subject || 'Mathematics')
     if (t.isClassTeacher && t.classTeacherOf) {
       setClassTeacherSelection(`${t.classTeacherOf.className}|${t.classTeacherOf.section}`)
+      // Load subject assignments EXCLUDING the class-teacher's own class (that's auto-added)
+      setSubjectTeacherAssignments(
+        t.subjectAssignments.filter(
+          (sa) => !(sa.className === t.classTeacherOf!.className && sa.section === t.classTeacherOf!.section)
+        )
+      )
     } else {
       setClassTeacherSelection('none')
+      setSubjectTeacherAssignments([...t.subjectAssignments])
     }
   }
 
@@ -88,7 +150,11 @@ export const TeacherManagement: React.FC = () => {
   const selectedClassName = selectedSectionParts[0] || ''
   const selectedSectionName = selectedSectionParts[1] || ''
   const selectedShortCode = isClassTeacherSelected
-    ? formatSectionShort(selectedClassName, selectedSectionName)
+    ? formatSectionShort(
+        selectedClassName,
+        selectedSectionName,
+        getStreamForSection(selectedClassName, selectedSectionName)
+      )
     : ''
 
   // Check if chosen section currently has another class teacher assigned
@@ -116,6 +182,24 @@ export const TeacherManagement: React.FC = () => {
       classTeacherOf = { className: cls, section: sec }
     }
 
+    // Build the full subject assignments list
+    // 1. Start with manually added subject-teacher assignments
+    const finalAssignments: SubjectAssignment[] = [...subjectTeacherAssignments]
+
+    // 2. If class teacher, auto-add their primary subject for that class (rule: class teacher IS a subject teacher for that class)
+    if (isCT && classTeacherOf) {
+      const alreadyHas = finalAssignments.some(
+        (sa) => sa.className === classTeacherOf!.className && sa.section === classTeacherOf!.section
+      )
+      if (!alreadyHas) {
+        finalAssignments.unshift({
+          subject: primarySubject,
+          className: classTeacherOf.className,
+          section: classTeacherOf.section,
+        })
+      }
+    }
+
     if (editingTeacher) {
       await adminService.updateTeacher(editingTeacher.id, {
         name,
@@ -123,24 +207,14 @@ export const TeacherManagement: React.FC = () => {
         phone,
         isClassTeacher: isCT,
         classTeacherOf: isCT ? classTeacherOf : undefined,
-        subjectAssignments: isCT && classTeacherOf
-          ? [
-              { subject: primarySubject, className: classTeacherOf.className, section: classTeacherOf.section },
-              ...editingTeacher.subjectAssignments.filter(
-                (s) =>
-                  !(
-                    s.className === classTeacherOf!.className &&
-                    s.section === classTeacherOf!.section
-                  )
-              ),
-            ]
-          : editingTeacher.subjectAssignments,
+        subjectAssignments: finalAssignments,
       })
       toast.success('Teacher details & role updated successfully.', {
         description: isCT
           ? `${name} updated as Class Teacher for ${formatSectionShort(
               classTeacherOf!.className,
-              classTeacherOf!.section
+              classTeacherOf!.section,
+              getStreamForSection(classTeacherOf!.className, classTeacherOf!.section)
             )} with active perks.`
           : `${name} updated as Subject Teacher.`,
       })
@@ -153,13 +227,7 @@ export const TeacherManagement: React.FC = () => {
         phone,
         isClassTeacher: isCT,
         classTeacherOf: isCT ? classTeacherOf : undefined,
-        subjectAssignments: [
-          {
-            subject: primarySubject,
-            className: isCT ? classTeacherOf!.className : 'Class X',
-            section: isCT ? classTeacherOf!.section : 'A',
-          },
-        ],
+        subjectAssignments: finalAssignments,
         avatar:
           'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
         status: 'Active',
@@ -175,7 +243,8 @@ export const TeacherManagement: React.FC = () => {
         description: isCT
           ? `${name} registered as Class Teacher for ${formatSectionShort(
               classTeacherOf!.className,
-              classTeacherOf!.section
+              classTeacherOf!.section,
+              getStreamForSection(classTeacherOf!.className, classTeacherOf!.section)
             )} with daily attendance & homework perks enabled.`
           : `${name} registered as Subject Teacher.`,
       })
@@ -194,14 +263,18 @@ export const TeacherManagement: React.FC = () => {
 
   const filtered = teachers.filter((t) => {
     const q = search.toLowerCase()
+    const ctShort = t.classTeacherOf
+      ? formatSectionShort(
+          t.classTeacherOf.className,
+          t.classTeacherOf.section,
+          getStreamForSection(t.classTeacherOf.className, t.classTeacherOf.section)
+        ).toLowerCase()
+      : ''
     const matchesSearch =
       t.name.toLowerCase().includes(q) ||
       t.email.toLowerCase().includes(q) ||
       t.teacherId.toLowerCase().includes(q) ||
-      (t.classTeacherOf &&
-        formatSectionShort(t.classTeacherOf.className, t.classTeacherOf.section)
-          .toLowerCase()
-          .includes(q))
+      ctShort.includes(q)
 
     if (!matchesSearch) return false
 
@@ -306,7 +379,11 @@ export const TeacherManagement: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((t) => {
           const shortCode = t.classTeacherOf
-            ? formatSectionShort(t.classTeacherOf.className, t.classTeacherOf.section)
+            ? formatSectionShort(
+                t.classTeacherOf.className,
+                t.classTeacherOf.section,
+                getStreamForSection(t.classTeacherOf.className, t.classTeacherOf.section)
+              )
             : ''
 
           return (
@@ -352,6 +429,11 @@ export const TeacherManagement: React.FC = () => {
                     <p className="text-xs text-slate-500 truncate flex items-center gap-1">
                       <BookOpen className="h-3 w-3 text-slate-400" />
                       <span>{t.subjectAssignments[0]?.subject || 'Core Department'}</span>
+                      {t.subjectAssignments.length > 1 && (
+                        <span className="text-[10px] font-bold text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">
+                          +{t.subjectAssignments.length - 1} class{t.subjectAssignments.length - 1 > 1 ? 'es' : ''}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -391,6 +473,30 @@ export const TeacherManagement: React.FC = () => {
                 <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                   <span>Subject Faculty Only (No section perks)</span>
+                </div>
+              )}
+
+              {/* Subject Teacher Assignments Tags */}
+              {t.subjectAssignments.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {t.subjectAssignments.map((sa, idx) => {
+                    const saShort = formatSectionShort(sa.className, sa.section, getStreamForSection(sa.className, sa.section))
+                    const isClassTeacherClass = t.isClassTeacher && t.classTeacherOf &&
+                      sa.className === t.classTeacherOf.className && sa.section === t.classTeacherOf.section
+                    return (
+                      <span
+                        key={idx}
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                          isClassTeacherClass
+                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            : 'bg-brand-50 text-brand-700 border-brand-200'
+                        }`}
+                        title={`${sa.subject} → ${sa.className} Section ${sa.section}`}
+                      >
+                        {sa.subject.split(' ')[0]} • {saShort}
+                      </span>
+                    )
+                  })}
                 </div>
               )}
 
@@ -508,7 +614,7 @@ export const TeacherManagement: React.FC = () => {
             >
               <option value="none">none — Not a Class Teacher (Subject Teacher Only)</option>
               {sections.map((sec) => {
-                const shortCode = formatSectionShort(sec.className, sec.sectionName)
+                const label = formatSectionLabel(sec.className, sec.sectionName, sec.stream)
                 const isCurrentlyAssigned =
                   sec.classTeacherName &&
                   (!editingTeacher || sec.classTeacherId !== editingTeacher.id)
@@ -518,7 +624,7 @@ export const TeacherManagement: React.FC = () => {
                     key={sec.id}
                     value={`${sec.className}|${sec.sectionName}`}
                   >
-                    {shortCode} ({sec.className} - Section {sec.sectionName})
+                    {label}
                     {isCurrentlyAssigned ? ` — Currently: ${sec.classTeacherName}` : ''}
                   </option>
                 )
@@ -581,6 +687,134 @@ export const TeacherManagement: React.FC = () => {
               <span>Standard Subject Teacher permissions will be applied (Attendance & Section Homework restricted).</span>
             </div>
           )}
+
+          {/* ─── Subject Teacher Assignments (Multi-class) ─── */}
+          <div className="space-y-2 text-left pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <BookOpen className="h-4 w-4 text-brand-600" />
+                Subject Teacher Assignments
+              </label>
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+                Multi-class
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Assign this teacher as a subject teacher for one or more classes. {isClassTeacherSelected && (
+                <span className="text-purple-600 font-semibold">
+                  Note: {primarySubject} for {selectedShortCode} is auto-assigned via class teacher role.
+                </span>
+              )}
+            </p>
+
+            {/* Existing assignments list */}
+            {subjectTeacherAssignments.length > 0 && (
+              <div className="space-y-1.5">
+                {subjectTeacherAssignments.map((sa, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-brand-50/50 border border-brand-100"
+                  >
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 min-w-0">
+                      <BookOpen className="h-3.5 w-3.5 text-brand-500 shrink-0" />
+                      <span className="truncate">
+                        {sa.subject} → {formatSectionShort(sa.className, sa.section, getStreamForSection(sa.className, sa.section))} ({sa.className} - Section {sa.section})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubjectTeacherAssignments((prev) => prev.filter((_, i) => i !== idx))
+                      }}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                      title="Remove assignment"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add new assignment row */}
+            <div className="flex items-end gap-2">
+              <div className="flex-1 space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Subject</label>
+                <select
+                  id="new-sa-subject"
+                  defaultValue={primarySubject}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  {AVAILABLE_SUBJECTS.map((sub) => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex-1 space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase">Class & Section</label>
+                <select
+                  id="new-sa-section"
+                  defaultValue=""
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <option value="" disabled>Select class…</option>
+                  {sections.map((sec) => {
+                    const label = formatSectionLabel(sec.className, sec.sectionName, sec.stream)
+                    return (
+                      <option key={sec.id} value={`${sec.className}|${sec.sectionName}`}>
+                        {label}
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const subjectEl = document.getElementById('new-sa-subject') as HTMLSelectElement
+                  const sectionEl = document.getElementById('new-sa-section') as HTMLSelectElement
+                  if (!subjectEl?.value || !sectionEl?.value) {
+                    toast.error('Please select both subject and class/section')
+                    return
+                  }
+                  const [cls, sec] = sectionEl.value.split('|')
+                  // Prevent duplicates
+                  const isDuplicate = subjectTeacherAssignments.some(
+                    (sa) => sa.subject === subjectEl.value && sa.className === cls && sa.section === sec
+                  )
+                  if (isDuplicate) {
+                    toast.error('This subject-class assignment already exists')
+                    return
+                  }
+                  // Prevent adding the same class as class-teacher (already auto-assigned)
+                  if (
+                    isClassTeacherSelected &&
+                    subjectEl.value === primarySubject &&
+                    cls === selectedClassName &&
+                    sec === selectedSectionName
+                  ) {
+                    toast.info('This is already auto-assigned via class teacher role')
+                    return
+                  }
+                  setSubjectTeacherAssignments((prev) => [
+                    ...prev,
+                    { subject: subjectEl.value, className: cls, section: sec },
+                  ])
+                  sectionEl.value = ''
+                }}
+                className="h-9 px-3 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors flex items-center gap-1 shrink-0"
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                Add
+              </button>
+            </div>
+
+            {subjectTeacherAssignments.length === 0 && !isClassTeacherSelected && (
+              <p className="text-[11px] text-slate-400 italic pt-1">
+                No subject assignments yet. Add at least one class to assign this teacher.
+              </p>
+            )}
+          </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <Button

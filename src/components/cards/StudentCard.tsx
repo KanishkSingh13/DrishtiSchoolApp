@@ -44,7 +44,18 @@ export const StudentCard: React.FC<StudentCardProps> = ({ student, onEdit, onDel
               <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                 Roll #{student.rollNo}
               </span>
-              <span className="text-xs text-slate-400">• {student.className}-{student.section}</span>
+              {(() => {
+                const shortClass = student.className.replace(/^Class\s+/i, '')
+                const isSenior =
+                  student.className === 'Class XI' ||
+                  student.className === 'Class XII' ||
+                  shortClass === 'XI' ||
+                  shortClass === 'XII'
+                const displayCode = isSenior
+                  ? `${shortClass}-${student.section.replace(/\s+/g, '-')}`
+                  : `${shortClass}-${student.section}`
+                return <span className="text-xs text-slate-400">• {displayCode}</span>
+              })()}
             </div>
             <h4 className="text-sm font-bold text-slate-900 truncate mt-0.5">{student.name}</h4>
             <div className="flex items-center gap-2 truncate">

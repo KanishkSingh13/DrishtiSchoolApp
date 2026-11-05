@@ -76,7 +76,7 @@ export const StudentProfile: React.FC = () => {
           <div className="space-y-3 text-xs">
             <div className="flex justify-between py-1 border-b border-slate-50">
               <span className="text-slate-400 font-semibold">School Name</span>
-              <span className="font-bold text-slate-900">Drishti Vidya Mandir</span>
+              <span className="font-bold text-slate-900">Drishti School</span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-50">
               <span className="text-slate-400 font-semibold">Class Teacher</span>

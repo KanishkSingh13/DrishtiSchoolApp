@@ -10,13 +10,69 @@ import { StudentCard } from '../../components/cards/StudentCard'
 import { EmptyState } from '../../components/common/EmptyState'
 import { AvatarUpload } from '../../components/common/AvatarUpload'
 import { adminService } from '../../services/adminService'
-import { StudentProfile, SchoolClass } from '../../types'
+import { StudentProfile, SchoolClass, SchoolSection } from '../../types'
 import { Plus, Users, KeyRound, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+
+// Returns only the initialised sections for a class.
+// For senior classes (XI & XII), returns the stream-section combo (e.g. ['Non-Med A'])
+export const getAvailableSectionsForClass = (
+  targetClassName: string,
+  classes: SchoolClass[],
+  allSections: SchoolSection[]
+): string[] => {
+  const isSenior = targetClassName === 'Class XI' || targetClassName === 'Class XII'
+  const matchingSections = allSections.filter((s) => s.className === targetClassName)
+
+  if (matchingSections.length > 0) {
+    if (isSenior) {
+      return matchingSections.map((s) =>
+        s.stream ? `${s.stream} ${s.sectionName}` : s.sectionName
+      )
+    }
+    return matchingSections.map((s) => s.sectionName)
+  }
+
+  // Fallback to class configuration if allSections is not yet populated
+  const cls = classes.find((c) => c.name === targetClassName)
+  if (!cls) return []
+  return cls.sections || []
+}
+
+// Generates the next sequential unique student ID without collisions
+export const generateNextStudentId = (existingStudents: StudentProfile[]): string => {
+  let maxNum = 105
+  existingStudents.forEach((s) => {
+    const match = s.studentId?.match(/STU-\d+-(\d+)/i)
+    if (match) {
+      const num = parseInt(match[1], 10)
+      if (num > maxNum) maxNum = num
+    }
+  })
+  return `STU-2026-${maxNum + 1}`
+}
+
+// Computes the next available roll number in a specific class and section (no limit)
+export const getNextRollForClassSection = (
+  targetClass: string,
+  targetSection: string,
+  existingStudents: StudentProfile[]
+): string => {
+  const classSecStudents = existingStudents.filter(
+    (s) => s.className === targetClass && s.section === targetSection
+  )
+  let maxRoll = 0
+  classSecStudents.forEach((s) => {
+    const num = parseInt(s.rollNo, 10)
+    if (!isNaN(num) && num > maxRoll) maxRoll = num
+  })
+  return `${maxRoll + 1}`
+}
 
 export const StudentManagement: React.FC = () => {
   const [students, setStudents] = useState<StudentProfile[]>([])
   const [availableClasses, setAvailableClasses] = useState<SchoolClass[]>([])
+  const [availableSections, setAvailableSections] = useState<SchoolSection[]>([])
   const [search, setSearch] = useState('')
   const [selectedClass, setSelectedClass] = useState('ALL')
   const [selectedSection, setSelectedSection] = useState('ALL')
@@ -49,23 +105,36 @@ export const StudentManagement: React.FC = () => {
   }, [])
 
   const loadStudents = async () => {
-    const [list, classList] = await Promise.all([
+    const [list, classList, sectionList] = await Promise.all([
       adminService.getStudents(),
       adminService.getClasses(),
+      adminService.getSections(),
     ])
     setStudents(list)
     setAvailableClasses(classList)
+    setAvailableSections(sectionList)
   }
 
   const handleOpenAdd = () => {
-    const nextRoll = `${students.length + 1}`
+    const defaultCls = selectedClass !== 'ALL'
+      ? selectedClass
+      : (availableClasses.find((c) => c.name === 'Class X')?.name || availableClasses[0]?.name || 'Class X')
+    const isSenior = defaultCls === 'Class XI' || defaultCls === 'Class XII'
+    const initialSecs = getAvailableSectionsForClass(defaultCls, availableClasses, availableSections)
+    const defaultSec = selectedSection !== 'ALL'
+      ? selectedSection
+      : (initialSecs[0] ?? (isSenior ? 'Non-Med A' : 'A'))
+
+    const nextRoll = getNextRollForClassSection(defaultCls, defaultSec, students)
+    const nextLogin = `student_${Date.now().toString().slice(-5)}`
+
     setName('')
     setRollNo(nextRoll)
-    setLoginId(`student${nextRoll}`)
+    setLoginId(nextLogin)
     setPassword('student123')
     setAvatar('/default-avatar.png')
-    setClassName('Class X')
-    setSection('A')
+    setClassName(defaultCls)
+    setSection(defaultSec)
     setDob('2010-05-12')
     setGender('Male')
     setParentName('')
@@ -117,46 +186,56 @@ export const StudentManagement: React.FC = () => {
     const finalAvatar = avatar || '/default-avatar.png'
 
     if (editingStudent) {
-      await adminService.updateStudent(editingStudent.id, {
-        name,
-        rollNo,
-        className,
-        section,
-        dob,
-        gender,
-        parentName,
-        parentPhone,
-        address,
-        avatar: finalAvatar,
-        loginId: finalLoginId,
-        password: finalPassword,
-      })
-      toast.success('Student Profile Updated!', {
-        description: `Login ID: ${finalLoginId} | Password saved to Supabase.`,
-      })
-      setEditingStudent(null)
+      try {
+        await adminService.updateStudent(editingStudent.id, {
+          name,
+          rollNo,
+          className,
+          section,
+          dob,
+          gender,
+          parentName,
+          parentPhone,
+          address,
+          avatar: finalAvatar,
+          loginId: finalLoginId,
+          password: finalPassword,
+        })
+        toast.success('Student Profile Updated in Database!', {
+          description: `Login ID: ${finalLoginId} | Changes saved to Supabase.`,
+        })
+        setEditingStudent(null)
+        await loadStudents()
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed updating student in database.')
+      }
     } else {
-      await adminService.addStudent({
-        studentId: `STU-2026-${100 + students.length + 1}`,
-        loginId: finalLoginId,
-        password: finalPassword,
-        name,
-        rollNo,
-        className,
-        section,
-        dob,
-        gender,
-        parentName,
-        parentPhone,
-        address,
-        avatar: finalAvatar,
-      })
-      toast.success('New Student Admitted & Enrolled!', {
-        description: `Portal Login: @${finalLoginId} | Password: ${finalPassword}`,
-      })
-      setIsAddModalOpen(false)
+      try {
+        const studentId = generateNextStudentId(students)
+        await adminService.addStudent({
+          studentId,
+          loginId: finalLoginId,
+          password: finalPassword,
+          name,
+          rollNo,
+          className,
+          section,
+          dob,
+          gender,
+          parentName,
+          parentPhone,
+          address,
+          avatar: finalAvatar,
+        })
+        toast.success('New Student Admitted & Enrolled in Database!', {
+          description: `Portal Login: @${finalLoginId} | ID: ${studentId}`,
+        })
+        setIsAddModalOpen(false)
+        await loadStudents()
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed enrolling student into database.')
+      }
     }
-    loadStudents()
   }
 
   const handleDeleteConfirm = async () => {
@@ -171,12 +250,34 @@ export const StudentManagement: React.FC = () => {
 
   const filtered = students.filter((s) => {
     if (selectedClass !== 'ALL' && s.className !== selectedClass) return false
-    if (selectedSection !== 'ALL' && s.section !== selectedSection) return false
+    if (selectedSection !== 'ALL') {
+      const match =
+        s.section === selectedSection ||
+        s.section.endsWith(` ${selectedSection}`) ||
+        s.section.endsWith(`-${selectedSection}`) ||
+        selectedSection.endsWith(` ${s.section}`) ||
+        selectedSection.endsWith(`-${s.section}`)
+      if (!match) return false
+    }
     if (search.trim()) {
       const q = search.toLowerCase()
       return s.name.toLowerCase().includes(q) || s.rollNo.includes(q) || s.studentId.toLowerCase().includes(q)
     }
     return true
+  }).sort((a, b) => {
+    // Sort according to their roll number in each class and section
+    if (a.className !== b.className) {
+      return a.className.localeCompare(b.className, undefined, { numeric: true })
+    }
+    if (a.section !== b.section) {
+      return a.section.localeCompare(b.section, undefined, { numeric: true })
+    }
+    const numA = parseInt(a.rollNo, 10)
+    const numB = parseInt(b.rollNo, 10)
+    if (!isNaN(numA) && !isNaN(numB)) {
+      return numA - numB
+    }
+    return a.rollNo.localeCompare(b.rollNo, undefined, { numeric: true })
   })
 
   return (
@@ -210,41 +311,44 @@ export const StudentManagement: React.FC = () => {
           <select
             value={selectedClass}
             onChange={(e) => {
-              const val = e.target.value
-              setSelectedClass(val)
-              if ((val === 'Class XI' || val === 'Class XII') && selectedSection === 'C') {
-                setSelectedSection('ALL')
-              }
+              setSelectedClass(e.target.value)
+              setSelectedSection('ALL')
             }}
             className="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
           >
             <option value="ALL">All Classes</option>
-            {availableClasses.length > 0 ? (
-              availableClasses.map((c) => (
-                <option key={c.id} value={c.name}>{c.name}</option>
-              ))
-            ) : (
-              <>
-                <option value="Class IX">Class IX</option>
-                <option value="Class X">Class X</option>
-                <option value="Class XI">Class XI</option>
-                <option value="Class XII">Class XII</option>
-              </>
-            )}
+            {availableClasses.map((c) => (
+              <option key={c.id} value={c.name}>{c.name}</option>
+            ))}
           </select>
 
-          <select
-            value={selectedSection}
-            onChange={(e) => setSelectedSection(e.target.value)}
-            className="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
-          >
-            <option value="ALL">All Sections</option>
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            {selectedClass !== 'Class XI' && selectedClass !== 'Class XII' && (
-              <option value="C">Section C</option>
-            )}
-          </select>
+          {/* Section dropdown — only initialised sections */}
+          {(() => {
+            const isSenior = selectedClass === 'Class XI' || selectedClass === 'Class XII'
+            const secs = selectedClass !== 'ALL'
+              ? getAvailableSectionsForClass(selectedClass, availableClasses, availableSections)
+              : []
+            return (
+              <select
+                value={selectedSection}
+                onChange={(e) => setSelectedSection(e.target.value)}
+                className="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800"
+              >
+                <option value="ALL">All Sections</option>
+                {selectedClass === 'ALL' ? (
+                  <option disabled value="">Select a class first</option>
+                ) : secs.length > 0 ? (
+                  secs.map((s) => (
+                    <option key={s} value={s}>
+                      {isSenior ? s : `Section ${s}`}
+                    </option>
+                  ))
+                ) : (
+                  <option disabled value="">No sections initialised</option>
+                )}
+              </select>
+            )
+          })()}
         </div>
       </Card>
 
@@ -323,8 +427,13 @@ export const StudentManagement: React.FC = () => {
                 onChange={(e) => {
                   const val = e.target.value
                   setClassName(val)
-                  if ((val === 'Class XI' || val === 'Class XII') && section !== 'A' && section !== 'B') {
-                    setSection('A')
+                  // Reset section to first available initialised option for the new class
+                  const isSenior = val === 'Class XI' || val === 'Class XII'
+                  const secs = getAvailableSectionsForClass(val, availableClasses, availableSections)
+                  const newSec = secs[0] ?? (isSenior ? 'Non-Med A' : 'A')
+                  setSection(newSec)
+                  if (!editingStudent) {
+                    setRollNo(getNextRollForClassSection(val, newSec, students))
                   }
                 }}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
@@ -334,44 +443,49 @@ export const StudentManagement: React.FC = () => {
                     <option key={c.id} value={c.name}>{c.name}</option>
                   ))
                 ) : (
-                  <>
-                    <option value="Class IX">Class IX</option>
-                    <option value="Class X">Class X</option>
-                    <option value="Class XI">Class XI</option>
-                    <option value="Class XII">Class XII</option>
-                  </>
+                  <option disabled value="">No classes initialised — go to Classes &amp; Sections first</option>
                 )}
               </select>
             </div>
 
-            <div className="space-y-1 text-left">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Section</label>
-                {(className === 'Class XI' || className === 'Class XII') && (
-                  <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
-                    A & B Only
-                  </span>
-                )}
-              </div>
-              <select
-                value={section}
-                onChange={(e) => setSection(e.target.value)}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
-              >
-                {(className === 'Class XI' || className === 'Class XII') ? (
-                  <>
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="A">Section A</option>
-                    <option value="B">Section B</option>
-                    <option value="C">Section C</option>
-                  </>
-                )}
-              </select>
-            </div>
+            {/* Section — only initialised sections */}
+            {(() => {
+              const isSenior = className === 'Class XI' || className === 'Class XII'
+              const secs = getAvailableSectionsForClass(className, availableClasses, availableSections)
+              return (
+                <div className="space-y-1 text-left">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Section</label>
+                    {isSenior && (
+                      <span className="text-[10px] font-bold text-violet-600 bg-violet-50 px-1.5 py-0.5 rounded">
+                        Stream + Section
+                      </span>
+                    )}
+                  </div>
+                  <select
+                    value={section}
+                    onChange={(e) => {
+                      const newSec = e.target.value
+                      setSection(newSec)
+                      if (!editingStudent) {
+                        setRollNo(getNextRollForClassSection(className, newSec, students))
+                      }
+                    }}
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800"
+                  >
+                    {secs.length > 0 ? (
+                      secs.map((s) => (
+                        <option key={s} value={s}>
+                          {isSenior ? s : `Section ${s}`}
+                        </option>
+                      ))
+                    ) : (
+                      <option disabled value="">No sections initialised for this class</option>
+                    )}
+                  </select>
+                </div>
+              )
+            })()}
 
             <div className="space-y-1 text-left">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Gender</label>

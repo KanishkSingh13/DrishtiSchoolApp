@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useAuthStore } from '../../store/useAuthStore'
-import { Bell, LogOut, GraduationCap, School, ChevronDown, Check, UserCheck } from 'lucide-react'
+import { Bell, LogOut, ChevronDown, Check, UserCheck } from 'lucide-react'
+import drishtiLogo from '../../assets/drishti-logo.png'
 import { useNavigate } from 'react-router-dom'
 import { mockNotices } from '../../data/mock/notices'
 
@@ -26,18 +27,20 @@ export const AppHeader: React.FC = () => {
       <div className="flex h-16 items-center justify-between px-4 sm:px-6">
         {/* Left: Brand Logo & School Title */}
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-500 text-white shadow-sm shadow-brand-500/20">
-            <School className="h-5 w-5" />
-          </div>
+          <img
+            src={drishtiLogo}
+            alt="Drishti School Logo"
+            className="h-10 w-10 shrink-0 object-contain"
+          />
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-base font-extrabold text-slate-900 tracking-tight">Drishti</span>
+              <span className="text-base font-extrabold text-slate-900 tracking-tight">Drishti School</span>
               <span className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                School Portal
+                Portal
               </span>
             </div>
             <p className="text-[11px] font-medium text-slate-400 truncate max-w-[170px] sm:max-w-none">
-              Drishti Vidya Mandir
+              Learning to Excel
             </p>
           </div>
         </div>

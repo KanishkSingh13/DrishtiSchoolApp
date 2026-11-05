@@ -36,7 +36,7 @@ export const mockClasses: SchoolClass[] = [
     id: 'cls-11',
     name: 'Class XI',
     gradeLevel: 11,
-    sections: ['A', 'B'],
+    sections: ['A'],
     streams: ['Non-Med', 'Med', 'Humanities', 'Commerce'],
   },
   {
@@ -64,15 +64,7 @@ export const mockSections: SchoolSection[] = [
     classTeacherId: 't-209',
     studentCount: 35,
     streams: ['Non-Med', 'Med', 'Humanities', 'Commerce'],
-  },
-  {
-    id: 'sec-11b',
-    className: 'Class XI',
-    sectionName: 'B',
-    classTeacherName: 'Mr. Tarun Gill',
-    classTeacherId: 't-210',
-    studentCount: 36,
-    streams: ['Non-Med', 'Med', 'Humanities', 'Commerce'],
+    stream: 'Non-Med',
   },
   {
     id: 'sec-12a',
@@ -82,6 +74,7 @@ export const mockSections: SchoolSection[] = [
     classTeacherId: 't-211',
     studentCount: 34,
     streams: ['Non-Med', 'Med', 'Humanities', 'Commerce'],
+    stream: 'Non-Med',
   },
   {
     id: 'sec-12b',
@@ -91,6 +84,7 @@ export const mockSections: SchoolSection[] = [
     classTeacherId: 't-212',
     studentCount: 35,
     streams: ['Non-Med', 'Med', 'Humanities', 'Commerce'],
+    stream: 'Med',
   },
 ]
 

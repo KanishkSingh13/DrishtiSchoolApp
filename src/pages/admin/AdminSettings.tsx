@@ -7,7 +7,7 @@ import { School, Settings, Save, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
 export const AdminSettings: React.FC = () => {
-  const [schoolName, setSchoolName] = useState('Drishti Vidya Mandir')
+  const [schoolName, setSchoolName] = useState('Drishti School')
   const [affiliationCode, setAffiliationCode] = useState('CBSE-DEL-2738491')
   const [academicSession, setAcademicSession] = useState('2026-2027')
   const [threshold, setThreshold] = useState('75')

@@ -18,6 +18,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import drishtiLogo from '../../assets/drishti-logo.png'
 
 export const DesktopSidebar: React.FC = () => {
   const { user, role, logout } = useAuthStore()
@@ -74,17 +75,16 @@ export const DesktopSidebar: React.FC = () => {
     <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200/80 bg-white min-h-screen shrink-0 sticky top-0 h-screen overflow-y-auto">
       {/* Brand Header */}
       <div className="flex items-center gap-3 p-5 border-b border-slate-100">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-500 text-white shadow-sm shadow-brand-500/20">
-          <School className="h-5 w-5" />
-        </div>
+        <img
+          src={drishtiLogo}
+          alt="Drishti School Logo"
+          className="h-10 w-10 shrink-0 object-contain"
+        />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-base font-extrabold text-slate-900 tracking-tight">Drishti</span>
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-brand-50 text-brand-700 border border-brand-200/50">
-              v2.0
-            </span>
+            <span className="text-base font-extrabold text-slate-900 tracking-tight">Drishti School</span>
           </div>
-          <p className="text-xs text-slate-400 font-medium truncate">Drishti Vidya Mandir</p>
+          <p className="text-xs text-slate-400 font-medium truncate">Learning to Excel</p>
         </div>
       </div>
 

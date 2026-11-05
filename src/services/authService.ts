@@ -149,7 +149,7 @@ export const authService = {
               classTeacherOf: ctOf,
               subjectAssignments: subAssigns,
               avatar: teacher.avatar || profile.avatar,
-              status: teacher.status || 'Active',
+              status: (teacher.status as any) || 'Active',
               permissions: teacher.permissions || profile.permissions || {
                 canMarkAttendance: isCT,
                 canUploadAssignment: true,
@@ -167,7 +167,8 @@ export const authService = {
               phone: profile.phone || '',
               isClassTeacher: false,
               subjectAssignments: [],
-              status: 'Active',
+              avatar: profile.avatar || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+              status: 'Active' as const,
               permissions: profile.permissions || {
                 canMarkAttendance: false,
                 canUploadAssignment: true,

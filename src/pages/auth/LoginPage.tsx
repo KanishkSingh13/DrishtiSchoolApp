@@ -8,8 +8,9 @@ import { Role } from '../../types'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
-import { School, GraduationCap, Users, Shield, Lock, User as UserIcon, CheckCircle2, AlertCircle } from 'lucide-react'
+import { GraduationCap, Users, Shield, Lock, User as UserIcon, CheckCircle2, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import drishtiLogo from '../../assets/drishti-logo.png'
 
 const loginSchema = z.object({
   loginId: z.string().min(1, 'Login ID is required'),
@@ -111,14 +112,18 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-orange-50/20 to-slate-100 flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-3">
         {/* Brand Header */}
-        <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-500 text-white shadow-lg shadow-brand-500/25 mx-auto">
-          <School className="h-8 w-8" />
+        <div className="flex justify-center">
+          <img
+            src={drishtiLogo}
+            alt="Drishti School Logo"
+            className="h-20 w-20 object-contain"
+          />
         </div>
         <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
           Drishti School Portal
         </h2>
         <p className="text-xs sm:text-sm text-slate-500 font-medium">
-          Drishti Vidya Mandir • Senior Secondary School
+          Drishti School • Learning to Excel
         </p>
       </div>
 

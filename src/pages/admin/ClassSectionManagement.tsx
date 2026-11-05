@@ -596,7 +596,9 @@ export const ClassSectionManagement: React.FC = () => {
                     <div>
                       <div className="flex items-center gap-2">
                         <h4 className="text-lg font-black text-slate-900 tracking-tight">
-                          {sec.className} - Section {sec.sectionName}
+                          {isSenior && sec.stream
+                            ? `${sec.className} - ${sec.stream} ${sec.sectionName}`
+                            : `${sec.className} - Section ${sec.sectionName}`}
                         </h4>
                         {isSenior && (
                           <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-200">
@@ -611,11 +613,13 @@ export const ClassSectionManagement: React.FC = () => {
                     </div>
 
                     <span className="text-xs font-bold px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 shrink-0">
-                      {sec.className.replace(/^Class\s+/i, '')}-{sec.sectionName}
+                      {isSenior
+                        ? `${sec.className.replace(/^Class\s+/i, '')}-${sec.stream ? `${sec.stream}-` : ''}${sec.sectionName}`
+                        : `${sec.className.replace(/^Class\s+/i, '')}-${sec.sectionName}`}
                     </span>
                   </div>
 
-                  {/* Allocated Stream Display for Senior Secondary Section (e.g. XI-A Non-med) */}
+                  {/* Allocated Stream Display for Senior Secondary Section (e.g. XI-Non-Med-A) */}
                   {isSenior && (
                     <div className="p-3 rounded-2xl bg-gradient-to-br from-purple-50/80 to-white border border-purple-200/90 space-y-1.5 shadow-2xs">
                       <div className="flex items-center justify-between">
@@ -636,7 +640,7 @@ export const ClassSectionManagement: React.FC = () => {
                           )}`}
                         >
                           {sec.stream
-                            ? `${sec.className.replace(/^Class\s+/i, '')}-${sec.sectionName} • ${sec.stream}`
+                            ? `${sec.className.replace(/^Class\s+/i, '')}-${sec.stream}-${sec.sectionName}`
                             : 'No Stream Assigned Yet'}
                         </span>
                         {!sec.stream && (
