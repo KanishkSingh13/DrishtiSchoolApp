@@ -3,6 +3,7 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { SearchBar } from '../../components/common/SearchBar'
@@ -502,11 +503,10 @@ export const StudentManagement: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              type="date"
+            <DateInput
               label="Date of Birth"
               value={dob}
-              onChange={(e) => setDob(e.target.value)}
+              onChange={setDob}
               required
             />
             <Input

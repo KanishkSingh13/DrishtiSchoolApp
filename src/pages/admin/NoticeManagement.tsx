@@ -3,7 +3,9 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { PriorityBadge } from '../../components/common/PriorityBadge'
 import { noticeService } from '../../services/noticeService'
@@ -198,7 +200,7 @@ export const NoticeManagement: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">{notice.publishedDate}</span>
+                <span className="text-xs text-slate-400">{formatDateDDMMYYYY(notice.publishedDate)}</span>
                 <button
                   onClick={() => openEditModal(notice)}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-brand-50 transition-colors"
@@ -244,7 +246,7 @@ export const NoticeManagement: React.FC = () => {
                   {notice.applicantCount || 0} Registered Applicants
                 </span>
                 {notice.deadline && (
-                  <span className="text-slate-500">Registration closes: {notice.deadline}</span>
+                  <span className="text-slate-500">Registration closes: {formatDateDDMMYYYY(notice.deadline)}</span>
                 )}
               </div>
             )}
@@ -328,11 +330,10 @@ export const NoticeManagement: React.FC = () => {
           </div>
 
           {type === 'ENROLLMENT' && (
-            <Input
-              type="date"
+            <DateInput
               label="Application Deadline"
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              onChange={setDeadline}
               required
             />
           )}
@@ -466,11 +467,10 @@ export const NoticeManagement: React.FC = () => {
           </div>
 
           {type === 'ENROLLMENT' && (
-            <Input
-              type="date"
+            <DateInput
               label="Application Deadline"
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              onChange={setDeadline}
               required
             />
           )}

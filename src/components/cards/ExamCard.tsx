@@ -1,52 +1,137 @@
 import React from 'react'
 import { Card } from '../ui/Card'
 import { Exam, ExamResult } from '../../types'
-import { Calendar, Award, FileSpreadsheet } from 'lucide-react'
-import { cn } from '../../lib/utils'
+import { Calendar, Award, FileSpreadsheet, Clock, MapPin, Sparkles } from 'lucide-react'
+import { cn, formatDateDDMMYYYY } from '../../lib/utils'
 
 interface UpcomingExamCardProps {
   exam: Exam
+  isLatest?: boolean
 }
 
-export const UpcomingExamCard: React.FC<UpcomingExamCardProps> = ({ exam }) => {
+function getWeekdayShort(isoDate?: string): string {
+  if (!isoDate) return ''
+  const match = isoDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return ''
+  const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return d.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' })
+}
+
+export const UpcomingExamCard: React.FC<UpcomingExamCardProps> = ({ exam, isLatest = false }) => {
+  const sortedSubjects = [...exam.subjects].sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+
   return (
-    <Card className="space-y-4 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-brand-50 text-brand-700 mb-1">
-            {exam.examType}
-          </span>
-          <h3 className="text-base font-bold text-slate-900">{exam.title}</h3>
-          <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
-            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-            <span>{exam.startDate} to {exam.endDate}</span>
+    <Card
+      className={cn(
+        'space-y-4 p-4 sm:p-6 transition-all',
+        isLatest && 'border-brand-300 ring-1 ring-brand-500/15 shadow-sm'
+      )}
+    >
+      {/* Exam Header */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200/70">
+              {exam.examType}
+            </span>
+            {isLatest && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-brand-500 text-white">
+                <Sparkles className="h-3 w-3" />
+                Latest Schedule
+              </span>
+            )}
+          </div>
+          <h3 className="text-lg font-extrabold text-slate-900 tracking-tight">{exam.title}</h3>
+          <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
+              <Calendar className="h-3.5 w-3.5 text-brand-500" />
+              {formatDateDDMMYYYY(exam.startDate)} to {formatDateDDMMYYYY(exam.endDate)}
+            </span>
+            <span className="text-slate-300">•</span>
+            <span className="font-semibold text-slate-600">
+              {sortedSubjects.length} {sortedSubjects.length === 1 ? 'Subject' : 'Subjects'}
+            </span>
           </p>
         </div>
-        <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+
+        <span className="self-start text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 whitespace-nowrap">
           {exam.className}
         </span>
       </div>
 
+      {/* Tabular Date-Sheet Schedule */}
       <div className="space-y-2">
-        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Date-Sheet Schedule</h4>
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
-          {exam.subjects.map((sub, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-3 bg-white hover:bg-slate-50/80 text-xs transition-colors"
-            >
-              <div className="font-bold text-slate-900 text-sm">{sub.subject}</div>
-              <div className="flex flex-wrap items-center gap-3 text-slate-500">
-                <span>{sub.date}</span>
-                <span>•</span>
-                <span>{sub.time}</span>
-                <span>•</span>
-                <span className="font-semibold text-slate-700">Max: {sub.maxMarks}m</span>
-                <span>•</span>
-                <span className="text-brand-600 font-medium">{sub.room}</span>
-              </div>
-            </div>
-          ))}
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Date-Sheet Timetable
+          </h4>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-3 w-14 text-center">S.No.</th>
+                <th className="px-4 py-3 min-w-[180px]">Subject</th>
+                <th className="px-4 py-3 whitespace-nowrap">Exam Date</th>
+                <th className="px-4 py-3 whitespace-nowrap">Timing</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Max Marks</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Venue / Room</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sortedSubjects.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                    No subject schedule entries available yet.
+                  </td>
+                </tr>
+              ) : (
+                sortedSubjects.map((sub, idx) => {
+                  const weekday = getWeekdayShort(sub.date)
+                  return (
+                    <tr key={idx} className="hover:bg-orange-50/35 transition-colors">
+                      <td className="px-4 py-3 text-center font-bold text-slate-500">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-slate-900 text-sm">
+                        {sub.subject}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-800">
+                            {formatDateDDMMYYYY(sub.date)}
+                          </span>
+                          {weekday && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                              {weekday}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 font-medium whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          {sub.time}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
+                          {sub.maxMarks} Marks
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-orange-50 text-brand-700 font-semibold border border-brand-200/70">
+                          <MapPin className="h-3 w-3 text-brand-500 shrink-0" />
+                          {sub.room}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </Card>
@@ -106,7 +191,7 @@ export const ExamResultCard: React.FC<ExamResultCardProps> = ({ result }) => {
       )}
 
       <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-        <span>Evaluated Date: {result.date}</span>
+        <span>Evaluated Date: {formatDateDDMMYYYY(result.date)}</span>
         <span className="inline-flex items-center gap-1 text-slate-500 hover:text-brand-600 cursor-pointer">
           <FileSpreadsheet className="h-3.5 w-3.5" /> View answer key
         </span>

@@ -3,6 +3,7 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
+import { DateInput } from '../../components/ui/DateInput'
 import { attendanceService } from '../../services/attendanceService'
 import { useAuthStore } from '../../store/useAuthStore'
 import { ClassAttendanceStudent } from '../../types'
@@ -153,11 +154,10 @@ export const TeacherAttendance: React.FC = () => {
 
           <div className="space-y-1">
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Attendance Date</label>
-            <input
-              type="date"
+            <DateInput
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              onChange={setSelectedDate}
+              className="h-9 w-36 bg-slate-50"
             />
           </div>
         </div>

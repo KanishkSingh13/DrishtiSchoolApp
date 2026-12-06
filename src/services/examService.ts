@@ -118,7 +118,8 @@ export const examService = {
       const { data, error } = await supabase
         .from('exams')
         .select('*')
-        .order('start_date', { ascending: true })
+        .order('start_date', { ascending: false })
+        .order('created_at', { ascending: false })
       if (!error && data) {
         const list = data.map((row) => ({
           id: row.id,
@@ -127,7 +128,9 @@ export const examService = {
           startDate: row.start_date,
           endDate: row.end_date,
           className: row.class_name,
-          subjects: Array.isArray(row.subjects) ? row.subjects : [],
+          subjects: Array.isArray(row.subjects)
+            ? [...row.subjects].sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+            : [],
         }))
         if (list.length > 0) {
           saveStoredExams(list)
@@ -137,7 +140,7 @@ export const examService = {
     } catch (err) {
       console.warn('Failed to load exams from Supabase, using local fallback:', err)
     }
-    return getStoredExams()
+    return [...getStoredExams()].sort((a, b) => (b.startDate || '').localeCompare(a.startDate || ''))
   },
 
   async createExam(data: Omit<Exam, 'id'>): Promise<Exam> {

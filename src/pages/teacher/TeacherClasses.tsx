@@ -6,6 +6,7 @@ import { StudentCard } from '../../components/cards/StudentCard'
 import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { mockStudents } from '../../data/mock/students'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { useAuthStore } from '../../store/useAuthStore'
 import { StudentProfile } from '../../types'
 import { Users, Phone, Mail, Calendar, MapPin, Heart, Shield, BookOpen } from 'lucide-react'
@@ -159,7 +160,7 @@ export const TeacherClasses: React.FC = () => {
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/60 space-y-1">
                 <span className="text-slate-400 font-semibold text-[11px]">Date of Birth</span>
                 <p className="font-bold text-slate-900 text-sm flex items-center gap-1">
-                  <Calendar className="h-3 w-3 text-slate-400" /> {activeStudent.dob}
+                  <Calendar className="h-3 w-3 text-slate-400" /> {formatDateDDMMYYYY(activeStudent.dob)}
                 </p>
               </div>
             </div>

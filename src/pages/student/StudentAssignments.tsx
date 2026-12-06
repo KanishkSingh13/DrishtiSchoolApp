@@ -9,6 +9,7 @@ import { Input } from '../../components/ui/Input'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { assignmentService } from '../../services/assignmentService'
 import { mockAssignments } from '../../data/mock/assignments'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { Assignment, AssignmentStatus } from '../../types'
 import { FileText, UploadCloud, CheckCircle2, Download, AlertCircle, FileCheck } from 'lucide-react'
 import { toast } from 'sonner'
@@ -125,7 +126,7 @@ export const StudentAssignments: React.FC = () => {
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-slate-400">Due Date</p>
-                <p className="font-bold text-rose-600 text-sm mt-0.5">{selectedAssignment.dueDate}</p>
+                <p className="font-bold text-rose-600 text-sm mt-0.5">{formatDateDDMMYYYY(selectedAssignment.dueDate)}</p>
               </div>
             </div>
 
@@ -160,7 +161,7 @@ export const StudentAssignments: React.FC = () => {
                   <span>Submitted Work</span>
                 </div>
                 <p className="text-slate-700 font-medium">{selectedAssignment.studentSubmission.fileName}</p>
-                <p className="text-slate-500 text-[11px]">Turned in: {selectedAssignment.studentSubmission.submittedAt}</p>
+                <p className="text-slate-500 text-[11px]">Turned in: {formatDateDDMMYYYY(selectedAssignment.studentSubmission.submittedAt)}</p>
                 {selectedAssignment.studentSubmission.remarks && (
                   <p className="text-slate-600 italic mt-1">"{selectedAssignment.studentSubmission.remarks}"</p>
                 )}

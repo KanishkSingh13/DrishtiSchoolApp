@@ -11,6 +11,7 @@ import { mockStudentTimetable } from '../../data/mock/timetable'
 import { homeworkService } from '../../services/homeworkService'
 import { noticeService, doesNoticeMatchAudience } from '../../services/noticeService'
 import { examService, doesExamMatchClass } from '../../services/examService'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { Notice, Exam } from '../../types'
 import {
   CalendarCheck,
@@ -232,7 +233,7 @@ export const StudentDashboard: React.FC = () => {
                   </span>
                   <h3 className="text-base font-bold text-slate-900 mt-2">{upcomingExam.title}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Starts: <span className="font-semibold text-slate-800">{upcomingExam.startDate}</span> ({upcomingExam.className})
+                    Starts: <span className="font-semibold text-slate-800">{formatDateDDMMYYYY(upcomingExam.startDate)}</span> ({upcomingExam.className})
                   </p>
                 </div>
               </div>
@@ -242,7 +243,7 @@ export const StudentDashboard: React.FC = () => {
                   <div key={idx} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
                     <span className="font-bold text-slate-800">{sub.subject}</span>
                     <div className="text-slate-500 flex items-center gap-2">
-                      <span>{sub.date}</span>
+                      <span>{formatDateDDMMYYYY(sub.date)}</span>
                       <span className="text-[10px] bg-slate-100 px-1.5 py-0.5 rounded font-semibold text-slate-600">
                         {sub.room}
                       </span>

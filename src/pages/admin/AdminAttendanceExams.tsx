@@ -3,7 +3,9 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { adminService } from '../../services/adminService'
 import { attendanceService } from '../../services/attendanceService'
@@ -490,7 +492,7 @@ export const AdminAttendanceExams: React.FC = () => {
                 <h4 className="text-base font-bold text-slate-900">{exam.title}</h4>
                 <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1">
                   <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Window: {exam.startDate} to {exam.endDate}</span>
+                  <span>Window: {formatDateDDMMYYYY(exam.startDate)} to {formatDateDDMMYYYY(exam.endDate)}</span>
                   <span>•</span>
                   <span className="font-semibold text-slate-700">{exam.subjects.length} Subjects Registered</span>
                 </p>
@@ -548,11 +550,10 @@ export const AdminAttendanceExams: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-slate-600">Date:</label>
-              <input
-                type="date"
+              <DateInput
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 shadow-xs focus:border-brand-500 focus:outline-none"
+                onChange={setSelectedDate}
+                className="h-9 w-36 shadow-xs"
               />
             </div>
           </div>
@@ -720,8 +721,8 @@ export const AdminAttendanceExams: React.FC = () => {
             required
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1 text-left">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-3 space-y-1 text-left">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Examination Type
               </label>
@@ -738,7 +739,7 @@ export const AdminAttendanceExams: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-1 text-left">
+            <div className="sm:col-span-4 space-y-1 text-left">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Target Academic Class
               </label>
@@ -778,24 +779,22 @@ export const AdminAttendanceExams: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-1 text-left">
+            <div className="sm:col-span-5 space-y-1 text-left">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Timetable Window
               </label>
               <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
+                <DateInput
                   value={examStartDate}
-                  onChange={(e) => setExamStartDate(e.target.value)}
-                  className="h-11 w-1/2 rounded-xl border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800"
+                  onChange={setExamStartDate}
+                  className="h-11 w-1/2"
                   required
                 />
                 <span className="text-slate-400 text-xs">to</span>
-                <input
-                  type="date"
+                <DateInput
                   value={examEndDate}
-                  onChange={(e) => setExamEndDate(e.target.value)}
-                  className="h-11 w-1/2 rounded-xl border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800"
+                  onChange={setExamEndDate}
+                  className="h-11 w-1/2"
                   required
                 />
               </div>
@@ -847,11 +846,10 @@ export const AdminAttendanceExams: React.FC = () => {
                     <label className="block text-[10px] font-bold text-slate-400 uppercase sm:hidden mb-1">
                       Exam Date
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={row.date}
-                      onChange={(e) => handleSubjectRowChange(idx, 'date', e.target.value)}
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none"
+                      onChange={(isoDate) => handleSubjectRowChange(idx, 'date', isoDate)}
+                      className="h-9 w-full rounded-lg"
                       required
                     />
                   </div>
@@ -931,7 +929,7 @@ export const AdminAttendanceExams: React.FC = () => {
         isOpen={!!viewingExam}
         onClose={() => setViewingExam(null)}
         title={viewingExam?.title || 'Examination Datesheet'}
-        size="md"
+        size="lg"
       >
         <div className="space-y-4 pt-1">
           <div className="flex items-center justify-between p-3 rounded-xl bg-orange-50 border border-brand-200/80">
@@ -940,29 +938,44 @@ export const AdminAttendanceExams: React.FC = () => {
               <h4 className="text-base font-extrabold text-slate-900">{viewingExam?.className}</h4>
             </div>
             <span className="text-xs font-semibold text-slate-600">
-              {viewingExam?.startDate} to {viewingExam?.endDate}
+              {formatDateDDMMYYYY(viewingExam?.startDate)} to {formatDateDDMMYYYY(viewingExam?.endDate)}
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
-            {viewingExam?.subjects.map((sub, idx) => (
-              <div key={idx} className="p-3 bg-white hover:bg-slate-50 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-bold text-slate-900 text-sm">{sub.subject}</p>
-                  <p className="text-slate-500 flex items-center gap-1.5 mt-0.5">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" />
-                    <span>{sub.time}</span>
-                    <span>•</span>
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    <span className="text-brand-600 font-medium">{sub.room}</span>
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-slate-900">{sub.date}</p>
-                  <p className="text-slate-400 text-[11px]">Max Marks: {sub.maxMarks}m</p>
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-2.5 w-12 text-center">S.No.</th>
+                  <th className="px-4 py-2.5">Subject</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Exam Date</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Timing</th>
+                  <th className="px-4 py-2.5 text-center whitespace-nowrap">Max Marks</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">Venue / Room</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {viewingExam?.subjects.map((sub, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
+                    <td className="px-4 py-2.5 font-bold text-slate-900 text-sm">{sub.subject}</td>
+                    <td className="px-4 py-2.5 font-bold text-slate-800 whitespace-nowrap">
+                      {formatDateDDMMYYYY(sub.date)}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{sub.time}</td>
+                    <td className="px-4 py-2.5 text-center font-semibold text-slate-700 whitespace-nowrap">
+                      {sub.maxMarks} Marks
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-50 text-brand-700 font-semibold border border-brand-200/70">
+                        <MapPin className="h-3 w-3 text-brand-500" />
+                        {sub.room}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <div className="flex justify-end pt-2 border-t border-slate-100">

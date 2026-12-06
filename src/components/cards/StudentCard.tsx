@@ -2,6 +2,7 @@ import React from 'react'
 import { Card } from '../ui/Card'
 import { StudentProfile } from '../../types'
 import { Phone, Calendar, MoreVertical, Edit2, Trash2, Camera } from 'lucide-react'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 
 interface StudentCardProps {
   student: StudentProfile
@@ -118,7 +119,7 @@ export const StudentCard: React.FC<StudentCardProps> = ({ student, onEdit, onDel
           <span>{student.parentPhone}</span>
         </span>
         <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-          <Calendar className="h-3 w-3" /> DOB: {student.dob}
+          <Calendar className="h-3 w-3" /> DOB: {formatDateDDMMYYYY(student.dob)}
         </span>
       </div>
     </Card>

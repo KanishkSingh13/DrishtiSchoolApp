@@ -5,6 +5,7 @@ import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { attendanceService } from '../../services/attendanceService'
 import { mockAttendanceStats, mockMonthlyTrend, attendanceRules } from '../../data/mock/attendance'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import {
   ChevronLeft,
   ChevronRight,
@@ -304,7 +305,7 @@ export const StudentAttendance: React.FC = () => {
         <Modal
           isOpen={!!selectedDayRecord}
           onClose={() => setSelectedDayRecord(null)}
-          title={`Attendance Record: ${selectedDayRecord.date}`}
+          title={`Attendance Record: ${formatDateDDMMYYYY(selectedDayRecord.date)}`}
           size="sm"
         >
           <div className="space-y-4 py-2">

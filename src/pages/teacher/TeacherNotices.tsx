@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
 import { NoticeCard } from '../../components/cards/NoticeCard'
 import { noticeService } from '../../services/noticeService'
@@ -179,11 +180,10 @@ export const TeacherNotices: React.FC = () => {
           </div>
 
           {type === 'ENROLLMENT' && (
-            <Input
-              type="date"
+            <DateInput
               label="Registration Deadline"
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              onChange={setDeadline}
               required
             />
           )}

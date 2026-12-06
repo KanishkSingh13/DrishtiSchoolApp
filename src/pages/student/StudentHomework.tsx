@@ -5,6 +5,7 @@ import { FilterBar, FilterOption } from '../../components/common/FilterBar'
 import { EmptyState } from '../../components/common/EmptyState'
 import { homeworkService } from '../../services/homeworkService'
 import { mockHomework } from '../../data/mock/homework'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { DailyHomework } from '../../types'
 import { BookOpen, Calendar, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -84,7 +85,7 @@ export const StudentHomework: React.FC = () => {
                 <div className="flex items-center justify-between bg-slate-100/80 px-4 py-2.5 rounded-2xl border border-slate-200/60">
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-brand-500" />
-                    <span className="text-sm font-extrabold text-slate-900">{day.date}</span>
+                    <span className="text-sm font-extrabold text-slate-900">{formatDateDDMMYYYY(day.date)}</span>
                     <span className="text-xs text-slate-500 font-medium">• Class X-A</span>
                   </div>
                   <div className="flex items-center gap-2">

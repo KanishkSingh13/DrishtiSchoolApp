@@ -4,6 +4,7 @@ import { Button } from '../ui/Button'
 import { StatusBadge } from '../common/StatusBadge'
 import { Assignment } from '../../types'
 import { Calendar, User, FileText, UploadCloud, CheckCircle2 } from 'lucide-react'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 
 interface AssignmentCardProps {
   assignment: Assignment
@@ -61,7 +62,7 @@ export const AssignmentCard: React.FC<AssignmentCardProps> = ({
           </span>
           <span className={`inline-flex items-center gap-1 font-medium ${isOverdue ? 'text-rose-600' : 'text-slate-500'}`}>
             <Calendar className="h-3.5 w-3.5 text-current" />
-            <span>Due: {assignment.dueDate}</span>
+            <span>Due: {formatDateDDMMYYYY(assignment.dueDate)}</span>
           </span>
         </div>
 

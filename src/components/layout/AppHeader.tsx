@@ -4,6 +4,7 @@ import { Bell, LogOut, ChevronDown, Check, UserCheck } from 'lucide-react'
 import drishtiLogo from '../../assets/drishti-logo.png'
 import { useNavigate } from 'react-router-dom'
 import { noticeService } from '../../services/noticeService'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { Notice } from '../../types'
 
 export const AppHeader: React.FC = () => {
@@ -180,7 +181,7 @@ export const AppHeader: React.FC = () => {
                     >
                       <p className="text-xs font-bold text-slate-900 line-clamp-1">{n.title}</p>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{n.description}</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">{n.publishedDate}</span>
+                      <span className="text-[10px] text-slate-400 mt-1 block">{formatDateDDMMYYYY(n.publishedDate)}</span>
                     </div>
                   ))}
                 </div>

@@ -113,9 +113,9 @@ export const StudentExams: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {upcomingExams.map((exam) => (
-                <UpcomingExamCard key={exam.id} exam={exam} />
+            <div className="flex flex-col space-y-5">
+              {upcomingExams.map((exam, idx) => (
+                <UpcomingExamCard key={exam.id} exam={exam} isLatest={idx === 0} />
               ))}
             </div>
           )}

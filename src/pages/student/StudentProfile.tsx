@@ -4,6 +4,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
 import { mockStudents } from '../../data/mock/students'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import {
   User,
   Phone,
@@ -126,7 +127,7 @@ export const StudentProfile: React.FC = () => {
             <div className="flex justify-between py-1 border-b border-slate-50">
               <span className="text-slate-400 font-semibold">Date of Birth</span>
               <span className="font-bold text-slate-900 flex items-center gap-1">
-                <Calendar className="h-3 w-3 text-slate-400" /> {student.dob}
+                <Calendar className="h-3 w-3 text-slate-400" /> {formatDateDDMMYYYY(student.dob)}
               </span>
             </div>
             <div className="flex justify-between py-1 border-b border-slate-50">

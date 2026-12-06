@@ -10,6 +10,7 @@ import { PriorityBadge } from '../../components/common/PriorityBadge'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { noticeService, doesNoticeMatchAudience } from '../../services/noticeService'
 import { useAuthStore } from '../../store/useAuthStore'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { Notice } from '../../types'
 import { Bell, Calendar, User, FileText, CheckCircle2, Download } from 'lucide-react'
 import { toast } from 'sonner'
@@ -155,7 +156,7 @@ export const StudentNotices: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 py-2 border-y border-slate-100">
               <span className="flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                <span>Published: {selectedNotice.publishedDate}</span>
+                <span>Published: {formatDateDDMMYYYY(selectedNotice.publishedDate)}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-slate-400" />
@@ -163,7 +164,7 @@ export const StudentNotices: React.FC = () => {
               </span>
               {selectedNotice.deadline && (
                 <span className="text-rose-600 font-semibold">
-                  Deadline: {selectedNotice.deadline}
+                  Deadline: {formatDateDDMMYYYY(selectedNotice.deadline)}
                 </span>
               )}
             </div>

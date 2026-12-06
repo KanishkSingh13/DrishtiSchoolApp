@@ -3,7 +3,9 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
+import { DateInput } from '../../components/ui/DateInput'
 import { Modal } from '../../components/ui/Modal'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { HomeworkCard } from '../../components/cards/HomeworkCard'
 import { homeworkService } from '../../services/homeworkService'
 import { mockHomework } from '../../data/mock/homework'
@@ -133,7 +135,7 @@ export const TeacherHomework: React.FC = () => {
             <div className="flex items-center justify-between bg-slate-100/80 px-4 py-2.5 rounded-2xl border border-slate-200/60">
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-brand-500" />
-                <span className="text-sm font-extrabold text-slate-900">{day.date}</span>
+                <span className="text-sm font-extrabold text-slate-900">{formatDateDDMMYYYY(day.date)}</span>
                 <span className="text-xs text-slate-500">• {day.items.length} Subject Tasks</span>
               </div>
             </div>
@@ -157,11 +159,10 @@ export const TeacherHomework: React.FC = () => {
       >
         <form onSubmit={handleUpload} className="space-y-4 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              type="date"
+            <DateInput
               label="Homework Date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
               required
             />
 

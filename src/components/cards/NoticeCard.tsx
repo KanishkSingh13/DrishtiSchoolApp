@@ -5,6 +5,7 @@ import { PriorityBadge } from '../common/PriorityBadge'
 import { StatusBadge } from '../common/StatusBadge'
 import { Notice } from '../../types'
 import { noticeService } from '../../services/noticeService'
+import { formatDateDDMMYYYY } from '../../lib/utils'
 import { Calendar, User, FileText, CheckCircle2, Download } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -66,7 +67,7 @@ export const NoticeCard: React.FC<NoticeCardProps> = ({ notice, onApply, onView,
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1">
             <Calendar className="h-3.5 w-3.5 text-slate-400" />
-            <span>{notice.publishedDate}</span>
+            <span>{formatDateDDMMYYYY(notice.publishedDate)}</span>
           </span>
           <span className="inline-flex items-center gap-1">
             <User className="h-3.5 w-3.5 text-slate-400" />
