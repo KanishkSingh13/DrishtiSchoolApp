@@ -146,7 +146,7 @@ export const StudentDashboard: React.FC = () => {
             </div>
             <div>
               <p className="text-sm font-bold text-slate-900">Assignments</p>
-              <p className="text-[11px] text-slate-500">2 pending</p>
+              <p className="text-[11px] text-slate-500">View &amp; Download</p>
             </div>
           </Card>
 

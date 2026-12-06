@@ -126,13 +126,6 @@ export interface Assignment {
   dueDate: string
   attachmentName?: string
   attachmentSize?: string
-  status: AssignmentStatus
-  submissionDate?: string
-  studentSubmission?: {
-    fileName: string
-    submittedAt: string
-    remarks?: string
-  }
 }
 
 export interface HomeworkItem {

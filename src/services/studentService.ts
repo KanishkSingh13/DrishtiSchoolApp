@@ -11,7 +11,7 @@ export interface StudentDashboardSummary {
   attendancePercentage: number
   attendedClasses: number
   totalClasses: number
-  pendingAssignmentsCount: number
+  assignmentsCount: number
   todayTimetable: TimetableSlot[]
   latestNotices: typeof mockNotices
   latestHomework: typeof mockHomework[0]
@@ -32,14 +32,13 @@ export const studentService = {
 
   async getDashboardSummary(): Promise<StudentDashboardSummary> {
     await new Promise((resolve) => setTimeout(resolve, 200))
-    const pendingAssignments = mockAssignments.filter((a) => a.status === 'PENDING' || a.status === 'OVERDUE')
 
     return {
       student: mockStudents[0],
       attendancePercentage: 87.5,
       attendedClasses: 35,
       totalClasses: 40,
-      pendingAssignmentsCount: pendingAssignments.length,
+      assignmentsCount: mockAssignments.length,
       todayTimetable: mockStudentTimetable,
       latestNotices: mockNotices.slice(0, 3),
       latestHomework: mockHomework[0],

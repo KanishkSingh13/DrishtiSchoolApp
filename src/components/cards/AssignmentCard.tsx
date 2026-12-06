@@ -1,27 +1,23 @@
 import React from 'react'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
-import { StatusBadge } from '../common/StatusBadge'
 import { Assignment } from '../../types'
-import { Calendar, User, FileText, UploadCloud, CheckCircle2 } from 'lucide-react'
+import { Calendar, User, FileText, Download, Eye, Trash2 } from 'lucide-react'
 import { formatDateDDMMYYYY } from '../../lib/utils'
 
 interface AssignmentCardProps {
   assignment: Assignment
-  onSubmitClick?: (assignment: Assignment) => void
   onViewClick?: (assignment: Assignment) => void
-  isStudent?: boolean
+  onDownloadClick?: (assignment: Assignment) => void
+  onDeleteClick?: (assignment: Assignment) => void
 }
 
 export const AssignmentCard: React.FC<AssignmentCardProps> = ({
   assignment,
-  onSubmitClick,
   onViewClick,
-  isStudent = true,
+  onDownloadClick,
+  onDeleteClick,
 }) => {
-  const isOverdue = assignment.status === 'OVERDUE'
-  const isSubmitted = assignment.status === 'SUBMITTED' || assignment.status === 'COMPLETED'
-
   return (
     <Card className="flex flex-col justify-between space-y-3 p-4 sm:p-5 hover:border-brand-200 transition-all">
       <div className="space-y-2.5">
@@ -29,7 +25,25 @@ export const AssignmentCard: React.FC<AssignmentCardProps> = ({
           <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200/60">
             {assignment.subject}
           </span>
-          <StatusBadge type="assignment" status={assignment.status} />
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/70">
+              {assignment.className} - {assignment.section}
+            </span>
+            {onDeleteClick && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onDeleteClick(assignment)
+                }}
+                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                title="Delete Assignment"
+                aria-label="Delete Assignment"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         <h3
@@ -44,13 +58,24 @@ export const AssignmentCard: React.FC<AssignmentCardProps> = ({
         </p>
 
         {assignment.attachmentName && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
-            <FileText className="h-3.5 w-3.5 text-brand-500 shrink-0" />
-            <span className="truncate max-w-[200px]">{assignment.attachmentName}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onDownloadClick?.(assignment)
+            }}
+            className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-brand-200/80 text-xs font-semibold text-brand-700 hover:bg-brand-500 hover:text-white transition-all"
+            title="Click to download assignment PDF"
+          >
+            <FileText className="h-3.5 w-3.5 text-brand-500 group-hover:text-white shrink-0 transition-colors" />
+            <span className="truncate max-w-[210px]">{assignment.attachmentName}</span>
             {assignment.attachmentSize && (
-              <span className="text-slate-400 text-[10px]">({assignment.attachmentSize})</span>
+              <span className="text-brand-400 group-hover:text-orange-100 text-[10px]">
+                ({assignment.attachmentSize})
+              </span>
             )}
-          </div>
+            <Download className="h-3 w-3 text-brand-500 group-hover:text-white shrink-0 ml-0.5 transition-colors" />
+          </button>
         )}
       </div>
 
@@ -60,36 +85,36 @@ export const AssignmentCard: React.FC<AssignmentCardProps> = ({
             <User className="h-3.5 w-3.5 text-slate-400" />
             <span>{assignment.teacherName}</span>
           </span>
-          <span className={`inline-flex items-center gap-1 font-medium ${isOverdue ? 'text-rose-600' : 'text-slate-500'}`}>
-            <Calendar className="h-3.5 w-3.5 text-current" />
-            <span>Due: {formatDateDDMMYYYY(assignment.dueDate)}</span>
+          <span className="inline-flex items-center gap-1 font-medium text-slate-500">
+            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+            <span>Uploaded: {formatDateDDMMYYYY(assignment.uploadedDate)}</span>
           </span>
+          {assignment.dueDate && (
+            <span className="text-[11px] font-medium text-slate-400">
+              • Target: {formatDateDDMMYYYY(assignment.dueDate)}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          {isStudent && !isSubmitted && (
+          {assignment.attachmentName && onDownloadClick && (
             <Button
               size="sm"
-              variant={isOverdue ? 'destructive' : 'primary'}
-              onClick={() => onSubmitClick?.(assignment)}
-              leftIcon={<UploadCloud className="h-3.5 w-3.5" />}
+              variant="primary"
+              onClick={() => onDownloadClick(assignment)}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
               className="w-full sm:w-auto"
             >
-              Submit Work
+              Download
             </Button>
-          )}
-
-          {isStudent && isSubmitted && (
-            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Turn-in recorded
-            </span>
           )}
 
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => onViewClick?.(assignment)}
-            className="text-xs text-slate-600 hover:text-slate-900"
+            leftIcon={<Eye className="h-3.5 w-3.5" />}
+            className="text-xs text-slate-700"
           >
             View
           </Button>

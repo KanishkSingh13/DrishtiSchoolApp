@@ -13,7 +13,6 @@ export const mockAssignments: Assignment[] = [
     dueDate: '2026-09-22',
     attachmentName: 'Maths_Quadratic_Exercise_Set_4.pdf',
     attachmentSize: '1.4 MB',
-    status: 'PENDING',
   },
   {
     id: 'asg-02',
@@ -27,7 +26,6 @@ export const mockAssignments: Assignment[] = [
     dueDate: '2026-09-24',
     attachmentName: 'Physics_Optics_Worksheet.pdf',
     attachmentSize: '2.1 MB',
-    status: 'PENDING',
   },
   {
     id: 'asg-03',
@@ -41,13 +39,6 @@ export const mockAssignments: Assignment[] = [
     dueDate: '2026-09-16',
     attachmentName: 'English_Writing_Skill_Prompts.pdf',
     attachmentSize: '820 KB',
-    status: 'SUBMITTED',
-    submissionDate: '2026-09-14',
-    studentSubmission: {
-      fileName: 'Aarav_Sharma_English_Assignment.pdf',
-      submittedAt: '2026-09-14 17:45',
-      remarks: 'Completed all questions and proofread formatting.',
-    },
   },
   {
     id: 'asg-04',
@@ -61,7 +52,6 @@ export const mockAssignments: Assignment[] = [
     dueDate: '2026-09-12',
     attachmentName: 'Geography_Map_Outline.pdf',
     attachmentSize: '950 KB',
-    status: 'OVERDUE',
   },
   {
     id: 'asg-05',
@@ -70,17 +60,10 @@ export const mockAssignments: Assignment[] = [
     teacherName: 'Mr. Alok Roy',
     className: 'Class X',
     section: 'A',
-    description: 'Write Python scripts to check for prime numbers, generate Fibonacci series up to N terms, and calculate student grades. Submit .py source files.',
+    description: 'Write Python scripts to check for prime numbers, generate Fibonacci series up to N terms, and calculate student grades.',
     uploadedDate: '2026-08-28',
     dueDate: '2026-09-04',
     attachmentName: 'Python_Lab_Worksheet_02.pdf',
     attachmentSize: '560 KB',
-    status: 'COMPLETED',
-    submissionDate: '2026-09-03',
-    studentSubmission: {
-      fileName: 'aarav_python_tasks.py',
-      submittedAt: '2026-09-03 19:20',
-      remarks: 'All 3 scripts tested and verified with sample inputs.',
-    },
   },
 ]

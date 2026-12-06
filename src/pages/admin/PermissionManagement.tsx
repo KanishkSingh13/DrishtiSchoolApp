@@ -66,7 +66,7 @@ export const PermissionManagement: React.FC = () => {
     {
       key: 'canUploadAssignment',
       label: 'Upload Student Assignments',
-      description: 'Permitted to assign subject worksheets, exercises, deadlines, and download submissions.',
+      description: 'Permitted to upload assignment PDFs, worksheets, and study materials for students.',
     },
     {
       key: 'canUploadExamMarks',
