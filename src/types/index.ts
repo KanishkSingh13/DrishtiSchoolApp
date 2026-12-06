@@ -162,7 +162,7 @@ export interface ExamSubjectSchedule {
 export interface Exam {
   id: string
   title: string
-  examType: 'Unit Test' | 'Mid Term' | 'Final Exam' | 'Practical'
+  examType: 'Unit Test' | 'Mid Term' | 'Pre-Board' | 'Final Exam' | 'Practical'
   startDate: string
   endDate: string
   className: string

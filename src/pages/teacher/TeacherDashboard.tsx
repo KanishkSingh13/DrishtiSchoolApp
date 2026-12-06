@@ -132,9 +132,9 @@ export const TeacherDashboard: React.FC = () => {
             <Card
               hoverable
               onClick={() => navigate('/teacher/exams')}
-              className="p-4 flex flex-col items-center text-center space-y-2 border-purple-100 hover:border-purple-300 group"
+              className="p-4 flex flex-col items-center text-center space-y-2 border-orange-100 hover:border-orange-300 group"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 group-hover:scale-105 transition-transform">
                 <Award className="h-5 w-5" />
               </div>
               <div>

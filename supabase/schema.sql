@@ -167,12 +167,15 @@ CREATE TABLE daily_homework (
 CREATE TABLE exams (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
-  exam_type TEXT NOT NULL,
+  exam_type TEXT NOT NULL CHECK (exam_type IN ('Unit Test', 'Mid Term', 'Pre-Board', 'Final Exam', 'Practical')),
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
   class_name TEXT NOT NULL,
   subjects JSONB NOT NULL DEFAULT '[]',
-  created_at TIMESTAMPTZ DEFAULT now()
+  created_at TIMESTAMPTZ DEFAULT now(),
+  CONSTRAINT chk_preboard_board_classes CHECK (
+    exam_type != 'Pre-Board' OR class_name IN ('Class X', 'Class XII', 'Class X & XII (CBSE Board)')
+  )
 );
 
 CREATE TABLE exam_results (

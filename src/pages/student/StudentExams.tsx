@@ -1,30 +1,64 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { UpcomingExamCard, ExamResultCard } from '../../components/cards/ExamCard'
 import { Card } from '../../components/ui/Card'
-import { mockUpcomingExams, mockPastResults } from '../../data/mock/exams'
+import { mockPastResults } from '../../data/mock/exams'
+import { examService, doesExamMatchClass } from '../../services/examService'
+import { useAuthStore } from '../../store/useAuthStore'
+import { Exam, ExamResult } from '../../types'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
-import { Award, Calendar, BarChart3, TrendingUp } from 'lucide-react'
+import { Award, Calendar, BarChart3, AlertCircle } from 'lucide-react'
 
 export const StudentExams: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'UPCOMING' | 'RESULTS'>('UPCOMING')
+  const [upcomingExams, setUpcomingExams] = useState<Exam[]>([])
+  const [pastResults, setPastResults] = useState<ExamResult[]>(mockPastResults)
+  const [isLoading, setIsLoading] = useState(true)
+
+  const { user } = useAuthStore()
+  const studentClass = user?.studentDetails?.className || 'Class X'
+
+  useEffect(() => {
+    loadExams()
+  }, [studentClass])
+
+  const loadExams = async () => {
+    setIsLoading(true)
+    try {
+      const [allExams, results] = await Promise.all([
+        examService.getUpcomingExams(),
+        examService.getPastResults(),
+      ])
+      // Filter exams accurately matching the student's class (including board & Pre-Board groupings)
+      const matched = allExams.filter((e) => doesExamMatchClass(e.className, studentClass))
+      setUpcomingExams(matched)
+      if (results && results.length > 0) {
+        setPastResults(results)
+      }
+    } catch (err) {
+      console.warn('Failed to load exams:', err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   // Performance data for chart
-  const performanceData = mockPastResults.map((r) => ({
+  const performanceData = pastResults.map((r) => ({
     subject: r.subject.split(' ')[0], // short name
     percentage: r.percentage,
     marks: r.marksObtained,
   }))
 
-  const averagePercentage = Math.round(
-    mockPastResults.reduce((acc, curr) => acc + curr.percentage, 0) / mockPastResults.length
-  )
+  const averagePercentage =
+    pastResults.length > 0
+      ? Math.round(pastResults.reduce((acc, curr) => acc + curr.percentage, 0) / pastResults.length)
+      : 0
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Examinations & Assessments"
-        subtitle="Official timetable datesheets, syllabus notifications, and published term results"
+        subtitle={`Official timetable datesheets for ${studentClass}, syllabus notifications, and published term results`}
       />
 
       {/* Tabs */}
@@ -38,7 +72,7 @@ export const StudentExams: React.FC = () => {
           }`}
         >
           <Calendar className="h-4 w-4" />
-          <span>Upcoming Date-Sheets ({mockUpcomingExams.length})</span>
+          <span>Upcoming Date-Sheets ({upcomingExams.length})</span>
         </button>
 
         <button
@@ -50,7 +84,7 @@ export const StudentExams: React.FC = () => {
           }`}
         >
           <Award className="h-4 w-4" />
-          <span>Past Results & Transcripts ({mockPastResults.length})</span>
+          <span>Past Results & Transcripts ({pastResults.length})</span>
         </button>
       </div>
 
@@ -61,16 +95,30 @@ export const StudentExams: React.FC = () => {
             <div>
               <p className="font-bold text-sm">Admit Cards & Reporting Time</p>
               <p className="mt-0.5 leading-relaxed">
-                Students must arrive at the examination hall by 08:30 AM sharp in full school uniform. Admit cards with roll numbers will be distributed by your Class Teacher on October 3, 2026.
+                Students must arrive at the examination hall by 08:30 AM sharp in full school uniform. Admit cards with roll numbers will be distributed by your Class Teacher prior to examination dates.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {mockUpcomingExams.map((exam) => (
-              <UpcomingExamCard key={exam.id} exam={exam} />
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="p-8 text-center text-xs text-slate-500 font-semibold">
+              Loading scheduled examinations...
+            </div>
+          ) : upcomingExams.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 space-y-2">
+              <AlertCircle className="h-8 w-8 text-slate-400 mx-auto" />
+              <p className="text-sm font-bold text-slate-700">No scheduled examinations found for {studentClass}</p>
+              <p className="text-xs text-slate-500">
+                Upcoming assessment timetables will appear here once published by school administration.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {upcomingExams.map((exam) => (
+                <UpcomingExamCard key={exam.id} exam={exam} />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -84,7 +132,7 @@ export const StudentExams: React.FC = () => {
                 <p className="text-3xl font-black">{averagePercentage}%</p>
                 <span className="text-xs text-orange-100">Grade A1 Category</span>
               </div>
-              <p className="text-[11px] text-orange-200 mt-1">Class Rank: 4th in Section X-A</p>
+              <p className="text-[11px] text-orange-200 mt-1">Class Rank: 4th in {studentClass}</p>
             </Card>
 
             <Card className="p-4 bg-white border-slate-200 md:col-span-2 flex flex-col justify-between">
@@ -93,30 +141,38 @@ export const StudentExams: React.FC = () => {
                   <BarChart3 className="h-4 w-4 text-brand-500" />
                   <h3 className="text-sm font-bold text-slate-900">Subject-wise Score Distribution</h3>
                 </div>
-                <span className="text-xs font-semibold text-slate-500">Unit Test 1 (July 2026)</span>
+                <span className="text-xs font-semibold text-slate-500">
+                  {pastResults[0]?.examName || 'Latest Assessment'}
+                </span>
               </div>
               <div className="h-36 w-full pt-2">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={performanceData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="subject" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                    <YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <XAxis dataKey="subject" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} domain={[0, 100]} />
                     <Tooltip
-                      formatter={(val: any) => [`${val}%`, 'Score']}
-                      contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                      }}
                     />
-                    <Bar dataKey="percentage" fill="#FF5722" radius={[6, 6, 0, 0]} barSize={24} />
+                    <Bar dataKey="percentage" fill="#FF5722" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </Card>
           </div>
 
-          {/* Individual Result Cards */}
+          {/* Past Results Cards List */}
           <div className="space-y-3">
-            <h3 className="text-base font-extrabold text-slate-900">Periodic Assessment Transcripts</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {mockPastResults.map((result) => (
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Evaluated Assessment Cards
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {pastResults.map((result) => (
                 <ExamResultCard key={result.id} result={result} />
               ))}
             </div>

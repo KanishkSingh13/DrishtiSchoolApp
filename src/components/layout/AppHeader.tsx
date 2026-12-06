@@ -1,15 +1,21 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useAuthStore } from '../../store/useAuthStore'
 import { Bell, LogOut, ChevronDown, Check, UserCheck } from 'lucide-react'
 import drishtiLogo from '../../assets/drishti-logo.png'
 import { useNavigate } from 'react-router-dom'
-import { mockNotices } from '../../data/mock/notices'
+import { noticeService } from '../../services/noticeService'
+import { Notice } from '../../types'
 
 export const AppHeader: React.FC = () => {
   const { user, role, logout, quickLoginAs } = useAuthStore()
   const navigate = useNavigate()
   const [showNotifications, setShowNotifications] = useState(false)
   const [showRoleSwitcher, setShowRoleSwitcher] = useState(false)
+  const [notices, setNotices] = useState<Notice[]>([])
+
+  useEffect(() => {
+    noticeService.getNotices().then(setNotices).catch(() => {})
+  }, [])
 
   const handleLogout = async () => {
     await logout()
@@ -19,7 +25,7 @@ export const AppHeader: React.FC = () => {
   const roleColors = {
     STUDENT: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     TEACHER: 'bg-brand-50 text-brand-700 border-brand-200',
-    ADMIN: 'bg-purple-50 text-purple-700 border-purple-200',
+    ADMIN: 'bg-orange-50 text-orange-700 border-orange-200',
   }
 
   return (
@@ -137,8 +143,12 @@ export const AppHeader: React.FC = () => {
           <div className="relative">
             <button
               onClick={() => {
-                setShowNotifications(!showNotifications)
+                const next = !showNotifications
+                setShowNotifications(next)
                 setShowRoleSwitcher(false)
+                if (next) {
+                  noticeService.getNotices().then(setNotices).catch(() => {})
+                }
               }}
               aria-label="Notifications"
               className="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -155,11 +165,11 @@ export const AppHeader: React.FC = () => {
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <h4 className="text-sm font-bold text-slate-900">Recent Notices & Alerts</h4>
                   <span className="text-[11px] font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full">
-                    {mockNotices.length} New
+                    {notices.length} New
                   </span>
                 </div>
                 <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto space-y-2">
-                  {mockNotices.slice(0, 3).map((n) => (
+                  {notices.slice(0, 3).map((n) => (
                     <div
                       key={n.id}
                       onClick={() => {

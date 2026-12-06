@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { NoticeCard } from '../../components/cards/NoticeCard'
 import { SearchBar } from '../../components/common/SearchBar'
@@ -8,18 +8,39 @@ import { Modal } from '../../components/ui/Modal'
 import { Button } from '../../components/ui/Button'
 import { PriorityBadge } from '../../components/common/PriorityBadge'
 import { StatusBadge } from '../../components/common/StatusBadge'
-import { noticeService } from '../../services/noticeService'
-import { mockNotices } from '../../data/mock/notices'
+import { noticeService, doesNoticeMatchAudience } from '../../services/noticeService'
+import { useAuthStore } from '../../store/useAuthStore'
 import { Notice } from '../../types'
 import { Bell, Calendar, User, FileText, CheckCircle2, Download } from 'lucide-react'
 import { toast } from 'sonner'
 
 export const StudentNotices: React.FC = () => {
-  const [notices, setNotices] = useState<Notice[]>(mockNotices)
+  const { user } = useAuthStore()
+  const studentClass = user?.studentDetails?.className
+
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('ALL')
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null)
   const [isApplying, setIsApplying] = useState<string | null>(null)
+
+  useEffect(() => {
+    loadNotices()
+  }, [studentClass])
+
+  const loadNotices = async () => {
+    setIsLoading(true)
+    try {
+      const list = await noticeService.getNotices()
+      const filtered = list.filter((n) => doesNoticeMatchAudience(n.targetAudience, studentClass))
+      setNotices(filtered)
+    } catch (err) {
+      console.warn('Failed to fetch notices:', err)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const filterOptions: FilterOption[] = [
     { label: 'All Notices', value: 'ALL', count: notices.length },
@@ -81,7 +102,11 @@ export const StudentNotices: React.FC = () => {
       </div>
 
       {/* Notices Grid */}
-      {filteredNotices.length > 0 ? (
+      {isLoading ? (
+        <div className="p-8 text-center text-xs text-slate-500 font-semibold">
+          Loading latest school circulars and notices...
+        </div>
+      ) : filteredNotices.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredNotices.map((notice) => (
             <NoticeCard
@@ -157,7 +182,10 @@ export const StudentNotices: React.FC = () => {
                   size="sm"
                   variant="outline"
                   leftIcon={<Download className="h-3.5 w-3.5" />}
-                  onClick={() => toast.success(`Downloading ${selectedNotice.attachmentName}...`)}
+                  onClick={() => {
+                    noticeService.downloadNoticeAttachment(selectedNotice)
+                    toast.success(`Downloading ${selectedNotice.attachmentName}...`)
+                  }}
                 >
                   Download
                 </Button>

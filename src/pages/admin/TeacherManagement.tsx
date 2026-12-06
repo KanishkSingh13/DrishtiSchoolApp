@@ -304,15 +304,15 @@ export const TeacherManagement: React.FC = () => {
       />
 
       {/* Admin Notice Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-purple-50 via-brand-50/50 to-orange-50/40 border border-purple-200/80 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-orange-50 via-brand-50/50 to-amber-50/40 border border-orange-200/80 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <div className="h-10 w-10 rounded-xl bg-brand-500 text-white flex items-center justify-center shrink-0 shadow-sm">
             <Crown className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-black text-slate-900">Administrator Authority Controls</h3>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-200/80 text-purple-800">
+              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-orange-200/80 text-orange-800">
                 Admin Only
               </span>
             </div>
@@ -323,7 +323,7 @@ export const TeacherManagement: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-purple-200 text-purple-700 shadow-xs">
+          <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-brand-200 text-brand-700 shadow-xs">
             {classTeacherCount} Designated Class Teachers
           </span>
         </div>
@@ -355,8 +355,8 @@ export const TeacherManagement: React.FC = () => {
             onClick={() => setFilterType('CLASS_TEACHER')}
             className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
               filterType === 'CLASS_TEACHER'
-                ? 'bg-purple-600 text-white shadow-xs'
-                : 'text-purple-700 hover:bg-purple-50'
+                ? 'bg-brand-500 text-white shadow-xs'
+                : 'text-brand-700 hover:bg-brand-50'
             }`}
           >
             <Crown className="h-3.5 w-3.5" />
@@ -391,7 +391,7 @@ export const TeacherManagement: React.FC = () => {
               key={t.id}
               className={`p-4 sm:p-5 space-y-3 transition-all ${
                 t.isClassTeacher
-                  ? 'border-purple-200 hover:border-purple-300 bg-gradient-to-br from-white via-white to-purple-50/20'
+                  ? 'border-brand-200 hover:border-brand-300 bg-gradient-to-br from-white via-white to-orange-50/20'
                   : 'hover:border-brand-200'
               }`}
             >
@@ -406,7 +406,7 @@ export const TeacherManagement: React.FC = () => {
                     {t.isClassTeacher && (
                       <span
                         title={`Class Teacher of ${shortCode}`}
-                        className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-purple-600 text-white ring-2 ring-white shadow-xs"
+                        className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-white ring-2 ring-white shadow-xs"
                       >
                         <Crown className="h-3 w-3" />
                       </span>
@@ -419,8 +419,8 @@ export const TeacherManagement: React.FC = () => {
                         {t.teacherId}
                       </span>
                       {t.isClassTeacher && t.classTeacherOf && (
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-200 flex items-center gap-1">
-                          <Crown className="h-2.5 w-2.5 text-purple-700" />
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-200 flex items-center gap-1">
+                          <Crown className="h-2.5 w-2.5 text-brand-600" />
                           {shortCode}
                         </span>
                       )}
@@ -460,12 +460,12 @@ export const TeacherManagement: React.FC = () => {
 
               {/* Class Teacher Perks Badge Indicator */}
               {t.isClassTeacher && t.classTeacherOf ? (
-                <div className="p-2 rounded-xl bg-purple-50/80 border border-purple-100 text-[11px] font-semibold text-purple-800 flex items-center justify-between">
+                <div className="p-2 rounded-xl bg-orange-50/80 border border-orange-200 text-[11px] font-semibold text-orange-900 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 truncate">
-                    <Sparkles className="h-3.5 w-3.5 text-purple-600 shrink-0" />
+                    <Sparkles className="h-3.5 w-3.5 text-brand-600 shrink-0" />
                     <span>Class Teacher Perks Active ({shortCode})</span>
                   </div>
-                  <span className="text-[10px] uppercase font-black bg-purple-200 text-purple-900 px-1.5 py-0.2 rounded">
+                  <span className="text-[10px] uppercase font-black bg-orange-200 text-orange-900 px-1.5 py-0.2 rounded">
                     Privileged
                   </span>
                 </div>
@@ -488,7 +488,7 @@ export const TeacherManagement: React.FC = () => {
                         key={idx}
                         className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
                           isClassTeacherClass
-                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            ? 'bg-orange-50 text-orange-700 border-orange-200 font-black'
                             : 'bg-brand-50 text-brand-700 border-brand-200'
                         }`}
                         title={`${sa.subject} → ${sa.className} Section ${sa.section}`}
@@ -596,10 +596,10 @@ export const TeacherManagement: React.FC = () => {
           <div className="space-y-1.5 text-left pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Crown className="h-4 w-4 text-purple-600" />
+                <Crown className="h-4 w-4 text-brand-600" />
                 Class Teacher Responsibility
               </label>
-              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                 Admin Exclusive
               </span>
             </div>
@@ -610,7 +610,7 @@ export const TeacherManagement: React.FC = () => {
             <select
               value={classTeacherSelection}
               onChange={(e) => setClassTeacherSelection(e.target.value)}
-              className="h-11 w-full rounded-xl border border-purple-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500 shadow-xs"
+              className="h-11 w-full rounded-xl border border-brand-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-xs"
             >
               <option value="none">none — Not a Class Teacher (Subject Teacher Only)</option>
               {sections.map((sec) => {
@@ -634,13 +634,13 @@ export const TeacherManagement: React.FC = () => {
 
           {/* Live Class Teacher Perks Preview Banner */}
           {isClassTeacherSelected ? (
-            <div className="rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50 via-white to-brand-50/40 p-4 space-y-2.5 shadow-xs animate-in fade-in duration-200">
+            <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50 via-white to-brand-50/40 p-4 space-y-2.5 shadow-xs animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-800 flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-purple-600" />
+                <span className="text-xs font-black uppercase tracking-wider text-orange-900 flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-brand-600" />
                   Class Teacher Perks Granted for {selectedShortCode}
                 </span>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-600 text-white">
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-brand-500 text-white">
                   Perks Active
                 </span>
               </div>
@@ -667,7 +667,7 @@ export const TeacherManagement: React.FC = () => {
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                   <span>
-                    <strong>Database Synchronization:</strong> Automatically written to Supabase <code className="font-mono text-purple-700 font-bold">teachers</code>, <code className="font-mono text-purple-700 font-bold">sections</code>, and <code className="font-mono text-purple-700 font-bold">profiles</code> tables.
+                    <strong>Database Synchronization:</strong> Automatically written to Supabase <code className="font-mono text-brand-700 font-bold">teachers</code>, <code className="font-mono text-brand-700 font-bold">sections</code>, and <code className="font-mono text-brand-700 font-bold">profiles</code> tables.
                   </span>
                 </li>
               </ul>
@@ -701,7 +701,7 @@ export const TeacherManagement: React.FC = () => {
             </div>
             <p className="text-xs text-slate-500">
               Assign this teacher as a subject teacher for one or more classes. {isClassTeacherSelected && (
-                <span className="text-purple-600 font-semibold">
+                <span className="text-brand-600 font-semibold">
                   Note: {primarySubject} for {selectedShortCode} is auto-assigned via class teacher role.
                 </span>
               )}

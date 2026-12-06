@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/useAuthStore'
 import { Card } from '../../components/ui/Card'
@@ -6,11 +6,12 @@ import { Button } from '../../components/ui/Button'
 import { TimetableCard } from '../../components/cards/TimetableCard'
 import { NoticeCard } from '../../components/cards/NoticeCard'
 import { HomeworkCard } from '../../components/cards/HomeworkCard'
-import { mockNotices } from '../../data/mock/notices'
 import { mockHomework } from '../../data/mock/homework'
-import { mockUpcomingExams } from '../../data/mock/exams'
 import { mockStudentTimetable } from '../../data/mock/timetable'
 import { homeworkService } from '../../services/homeworkService'
+import { noticeService, doesNoticeMatchAudience } from '../../services/noticeService'
+import { examService, doesExamMatchClass } from '../../services/examService'
+import { Notice, Exam } from '../../types'
 import {
   CalendarCheck,
   BookOpen,
@@ -29,7 +30,27 @@ export const StudentDashboard: React.FC = () => {
   const { user } = useAuthStore()
   const student = user?.studentDetails
 
-  const [todayHomework, setTodayHomework] = React.useState(mockHomework[0]?.items || [])
+  const [todayHomework, setTodayHomework] = useState(mockHomework[0]?.items || [])
+  const [recentNotices, setRecentNotices] = useState<Notice[]>([])
+  const [upcomingExam, setUpcomingExam] = useState<Exam | null>(null)
+
+  useEffect(() => {
+    const studentClass = student?.className || 'Class X'
+    noticeService
+      .getNotices()
+      .then((list) => {
+        setRecentNotices(list.filter((n) => doesNoticeMatchAudience(n.targetAudience, studentClass)).slice(0, 2))
+      })
+      .catch(() => {})
+
+    examService
+      .getUpcomingExams()
+      .then((list) => {
+        const matched = list.filter((e) => doesExamMatchClass(e.className, studentClass))
+        setUpcomingExam(matched[0] || null)
+      })
+      .catch(() => {})
+  }, [student?.className])
 
   const handleToggleHomework = async (id: string, completed: boolean) => {
     await homeworkService.toggleTaskDone(id, completed)
@@ -131,9 +152,9 @@ export const StudentDashboard: React.FC = () => {
           <Card
             hoverable
             onClick={() => navigate('/student/exams')}
-            className="p-4 flex flex-col items-center text-center space-y-2 border-purple-100 hover:border-purple-300 group"
+            className="p-4 flex flex-col items-center text-center space-y-2 border-orange-100 hover:border-orange-300 group"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 group-hover:scale-105 transition-transform">
               <Award className="h-6 w-6" />
             </div>
             <div>
@@ -202,22 +223,22 @@ export const StudentDashboard: React.FC = () => {
             </Button>
           </div>
 
-          {mockUpcomingExams[0] && (
+          {upcomingExam ? (
             <Card className="p-4 sm:p-5 space-y-3 bg-gradient-to-br from-white to-orange-50/30 border-orange-200">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-500 text-white">
-                    {mockUpcomingExams[0].examType}
+                    {upcomingExam.examType}
                   </span>
-                  <h3 className="text-base font-bold text-slate-900 mt-2">{mockUpcomingExams[0].title}</h3>
+                  <h3 className="text-base font-bold text-slate-900 mt-2">{upcomingExam.title}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Starts: <span className="font-semibold text-slate-800">{mockUpcomingExams[0].startDate}</span> (Class X)
+                    Starts: <span className="font-semibold text-slate-800">{upcomingExam.startDate}</span> ({upcomingExam.className})
                   </p>
                 </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-3 divide-y divide-slate-100 text-xs">
-                {mockUpcomingExams[0].subjects.slice(0, 3).map((sub, idx) => (
+                {upcomingExam.subjects.slice(0, 3).map((sub, idx) => (
                   <div key={idx} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
                     <span className="font-bold text-slate-800">{sub.subject}</span>
                     <div className="text-slate-500 flex items-center gap-2">
@@ -238,6 +259,10 @@ export const StudentDashboard: React.FC = () => {
               >
                 View Syllabus & Instructions
               </Button>
+            </Card>
+          ) : (
+            <Card className="p-6 text-center text-xs text-slate-500 border-dashed">
+              No upcoming examination scheduled for {student?.className || 'your class'}.
             </Card>
           )}
         </div>
@@ -262,7 +287,7 @@ export const StudentDashboard: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {mockNotices.slice(0, 2).map((notice) => (
+          {recentNotices.map((notice) => (
             <NoticeCard
               key={notice.id}
               notice={notice}

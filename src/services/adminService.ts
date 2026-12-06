@@ -810,10 +810,7 @@ export const adminService = {
             })
           }
 
-          if (parsedSections.length === 0) {
-            parsedSections = isSeniorSecondary ? ['A', 'B'] : ['A', 'B', 'C', 'D']
-          }
-
+          // Preserve actual section count (if empty array [], keep empty instead of forcing 4 sections)
           const effectiveStreams =
             parsedStreams ||
             streamsMap[c.name] ||

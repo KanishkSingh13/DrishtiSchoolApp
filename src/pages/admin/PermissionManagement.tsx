@@ -146,7 +146,7 @@ export const PermissionManagement: React.FC = () => {
 
           <div className="flex items-center gap-2">
             {selectedTeacher.isClassTeacher ? (
-              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-orange-50 text-orange-700 border border-orange-200">
                 Class Teacher of {selectedTeacher.classTeacherOf?.className}-{selectedTeacher.classTeacherOf?.section}
               </span>
             ) : (

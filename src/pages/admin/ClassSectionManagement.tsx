@@ -28,7 +28,7 @@ import { toast } from 'sonner'
 export const DEFAULT_SENIOR_SECONDARY_STREAMS = [
   { name: 'Non-Med', label: 'Non-Medical (PCM)', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Physics, Chemistry, Mathematics' },
   { name: 'Med', label: 'Medical (PCB)', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', desc: 'Physics, Chemistry, Biology' },
-  { name: 'Humanities', label: 'Humanities (Arts)', color: 'bg-purple-50 text-purple-700 border-purple-200', desc: 'History, Pol Science, Psychology' },
+  { name: 'Humanities', label: 'Humanities (Arts)', color: 'bg-orange-50 text-orange-700 border-orange-200', desc: 'History, Pol Science, Psychology' },
   { name: 'Commerce', label: 'Commerce', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Accountancy, Business Studies, Economics' },
 ]
 
@@ -124,7 +124,7 @@ export const ClassSectionManagement: React.FC = () => {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200'
     }
     if (lower.includes('humanities') || lower.includes('arts')) {
-      return 'bg-purple-50 text-purple-700 border-purple-200'
+      return 'bg-orange-50 text-orange-700 border-orange-200'
     }
     if (lower.includes('commerce')) {
       return 'bg-amber-50 text-amber-700 border-amber-200'
@@ -148,8 +148,8 @@ export const ClassSectionManagement: React.FC = () => {
     setSelectedStandardClass(meta)
     const existing = classes.find((c) => c.name.toLowerCase() === meta.name.toLowerCase())
 
-    if (existing && existing.sections && existing.sections.length > 0) {
-      setNewClassSections([...existing.sections])
+    if (existing) {
+      setNewClassSections([...(existing.sections || [])])
       setNewClassStreams(
         existing.streams && existing.streams.length > 0
           ? [...existing.streams]
@@ -488,7 +488,7 @@ export const ClassSectionManagement: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsAssignTeacherOpen(true)}
-              leftIcon={<UserCheck className="h-4 w-4 text-purple-600" />}
+              leftIcon={<UserCheck className="h-4 w-4 text-brand-600" />}
             >
               Assign Class Teacher
             </Button>
@@ -496,8 +496,8 @@ export const ClassSectionManagement: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => handleOpenAssignStream()}
-              leftIcon={<Sparkles className="h-4 w-4 text-purple-600" />}
-              className="border-purple-200 text-purple-700 hover:bg-purple-50"
+              leftIcon={<Sparkles className="h-4 w-4 text-brand-600" />}
+              className="border-brand-200 text-brand-700 hover:bg-brand-50"
             >
               Assign Stream (XI & XII)
             </Button>
@@ -526,11 +526,10 @@ export const ClassSectionManagement: React.FC = () => {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button
             onClick={() => setSelectedClassFilter('ALL')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-              selectedClassFilter === 'ALL'
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${selectedClassFilter === 'ALL'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
+              }`}
           >
             All Classes ({classes.length})
           </button>
@@ -546,25 +545,22 @@ export const ClassSectionManagement: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedClassFilter(cls.name)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
-                    isSelected
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${isSelected
                       ? 'bg-brand-500 text-white border-brand-500 shadow-xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <span>{cls.name}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
-                      isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
                   >
                     {cls.sections.length} {cls.sections.length === 1 ? 'Sec' : 'Secs'}
                   </span>
                   {isSenior && (
                     <span
-                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold uppercase ${
-                        isSelected ? 'bg-white/25 text-white' : 'bg-purple-100 text-purple-800'
-                      }`}
+                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold uppercase ${isSelected ? 'bg-white/25 text-white' : 'bg-orange-100 text-orange-800'
+                        }`}
                     >
                       Senior Sec
                     </span>
@@ -576,9 +572,8 @@ export const ClassSectionManagement: React.FC = () => {
                     e.stopPropagation()
                     handleDeleteClass(cls.name)
                   }}
-                  className={`ml-0.5 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 transition-all text-slate-400 ${
-                    isSelected ? 'opacity-80 text-rose-500 bg-white/20' : ''
-                  }`}
+                  className={`ml-0.5 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 transition-all text-slate-400 ${isSelected ? 'opacity-80 text-rose-500 bg-white/20' : ''
+                    }`}
                   title={`Delete ${cls.name}`}
                   aria-label={`Delete ${cls.name}`}
                 >
@@ -594,8 +589,8 @@ export const ClassSectionManagement: React.FC = () => {
             size="sm"
             variant="outline"
             onClick={() => handleOpenAssignStream(selectedClassFilter !== 'ALL' ? selectedClassFilter : undefined)}
-            className="text-xs font-bold text-purple-700 border-purple-200 hover:bg-purple-50"
-            leftIcon={<Sparkles className="h-3.5 w-3.5 text-purple-600" />}
+            className="text-xs font-bold text-brand-700 border-brand-200 hover:bg-brand-50"
+            leftIcon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}
           >
             Allocate Stream
           </Button>
@@ -641,11 +636,10 @@ export const ClassSectionManagement: React.FC = () => {
               return (
                 <Card
                   key={sec.id}
-                  className={`p-4 sm:p-5 space-y-3.5 transition-all relative ${
-                    isSenior
-                      ? 'border-purple-200/90 hover:border-purple-400 bg-gradient-to-br from-white via-white to-purple-50/20'
+                  className={`p-4 sm:p-5 space-y-3.5 transition-all relative ${isSenior
+                      ? 'border-brand-200/90 hover:border-brand-400 bg-gradient-to-br from-white via-white to-orange-50/20'
                       : 'hover:border-brand-200'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -656,7 +650,7 @@ export const ClassSectionManagement: React.FC = () => {
                             : `${sec.className} - Section ${sec.sectionName}`}
                         </h4>
                         {isSenior && (
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-200">
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 border border-orange-200">
                             Senior Sec
                           </span>
                         )}
@@ -676,14 +670,14 @@ export const ClassSectionManagement: React.FC = () => {
 
                   {/* Allocated Stream Display for Senior Secondary Section (e.g. XI-Non-Med-A) */}
                   {isSenior && (
-                    <div className="p-3 rounded-2xl bg-gradient-to-br from-purple-50/80 to-white border border-purple-200/90 space-y-1.5 shadow-2xs">
+                    <div className="p-3 rounded-2xl bg-gradient-to-br from-orange-50/80 to-white border border-orange-200/90 space-y-1.5 shadow-2xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-purple-800 flex items-center gap-1">
-                          <Sparkles className="h-3 w-3 text-purple-600" /> Allocated Discipline Stream
+                        <span className="text-[10px] font-black uppercase tracking-wider text-orange-800 flex items-center gap-1">
+                          <Sparkles className="h-3 w-3 text-brand-600" /> Allocated Discipline Stream
                         </span>
                         <button
                           onClick={() => handleOpenAssignStream(sec.className, sec.sectionName)}
-                          className="text-[11px] font-bold text-purple-700 hover:text-purple-900 hover:underline"
+                          className="text-[11px] font-bold text-brand-700 hover:text-brand-900 hover:underline"
                         >
                           Change Stream →
                         </button>
@@ -808,13 +802,12 @@ export const ClassSectionManagement: React.FC = () => {
                       key={meta.name}
                       type="button"
                       onClick={() => handleSelectClassPreset(meta)}
-                      className={`px-2 py-2 rounded-xl text-xs font-bold transition-all border text-center relative ${
-                        isSelected
+                      className={`px-2 py-2 rounded-xl text-xs font-bold transition-all border text-center relative ${isSelected
                           ? 'bg-brand-500 text-white border-brand-500 shadow-xs ring-2 ring-brand-300'
                           : exists
-                          ? 'bg-brand-50 text-brand-800 border-brand-200 hover:bg-brand-100'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
+                            ? 'bg-brand-50 text-brand-800 border-brand-200 hover:bg-brand-100'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
                     >
                       <div className="text-xs font-black">{meta.roman}</div>
                       <div className="text-[10px] opacity-80">Grade {meta.gradeLevel}</div>
@@ -836,15 +829,12 @@ export const ClassSectionManagement: React.FC = () => {
                       key={meta.name}
                       type="button"
                       onClick={() => handleSelectClassPreset(meta)}
-                      className={`px-2 py-2 rounded-xl text-xs font-bold transition-all border text-center ${
-                        isSelected
-                          ? isSenior
-                            ? 'bg-purple-600 text-white border-purple-600 shadow-xs ring-2 ring-purple-300'
-                            : 'bg-brand-500 text-white border-brand-500 shadow-xs ring-2 ring-brand-300'
+                      className={`px-2 py-2 rounded-xl text-xs font-bold transition-all border text-center ${isSelected
+                          ? 'bg-brand-500 text-white border-brand-500 shadow-xs ring-2 ring-brand-300'
                           : exists
-                          ? 'bg-brand-50 text-brand-800 border-brand-200 hover:bg-brand-100'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
+                            ? 'bg-brand-50 text-brand-800 border-brand-200 hover:bg-brand-100'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
                     >
                       <div className="text-xs font-black">{meta.name}</div>
                       <div className="text-[10px] opacity-80">
@@ -865,11 +855,10 @@ export const ClassSectionManagement: React.FC = () => {
                       setCustomClassNameInput('Pre-Primary')
                     }
                   }}
-                  className={`w-full py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-between ${
-                    isCustomClassMode
+                  className={`w-full py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-between ${isCustomClassMode
                       ? 'bg-brand-50 border-brand-500 text-brand-700 ring-2 ring-brand-300'
                       : 'bg-slate-50 border-dashed border-slate-300 text-slate-600 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   <span className="flex items-center gap-1.5">
                     <PlusCircle className="h-3.5 w-3.5" />
@@ -1023,15 +1012,15 @@ export const ClassSectionManagement: React.FC = () => {
             <div className="space-y-3 text-left pt-3 border-t border-slate-100">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-purple-900 flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-purple-600" />
+                  <label className="text-xs font-bold uppercase tracking-wider text-brand-900 flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-brand-600" />
                     Senior Secondary Academic Streams
                   </label>
                   <p className="text-xs text-slate-500 mt-0.5">
                     The 4 CBSE disciplines are default. You can use the add option below to add more custom streams.
                   </p>
                 </div>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-brand-100 text-brand-800">
                   {newClassStreams.length} Streams Active
                 </span>
               </div>
@@ -1041,14 +1030,14 @@ export const ClassSectionManagement: React.FC = () => {
                 {newClassStreams.map((st) => (
                   <div
                     key={st}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-900 text-xs font-bold"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-purple-600" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-brand-600" />
                     <span>{st}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveStream(st)}
-                      className="ml-1 text-purple-400 hover:text-purple-700 transition-colors"
+                      className="ml-1 text-orange-400 hover:text-orange-700 transition-colors"
                       title="Remove stream"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -1076,7 +1065,7 @@ export const ClassSectionManagement: React.FC = () => {
                   variant="outline"
                   size="sm"
                   onClick={handleAddCustomStream}
-                  className="shrink-0 h-9 border-purple-200 text-purple-700 hover:bg-purple-50"
+                  className="shrink-0 h-9 border-brand-200 text-brand-700 hover:bg-brand-50"
                   leftIcon={<Plus className="h-3.5 w-3.5" />}
                 >
                   Add Stream
@@ -1261,7 +1250,7 @@ export const ClassSectionManagement: React.FC = () => {
               <select
                 value={streamAssignSelectedStream}
                 onChange={(e) => setStreamAssignSelectedStream(e.target.value)}
-                className="h-11 w-full rounded-xl border border-purple-200 bg-purple-50/50 px-3 text-sm font-bold text-purple-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="h-11 w-full rounded-xl border border-brand-200 bg-brand-50/50 px-3 text-sm font-bold text-brand-900 focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 {streamModalAvailableStreams.map((st) => (
                   <option key={st} value={st}>
@@ -1295,7 +1284,7 @@ export const ClassSectionManagement: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={handleAddNewStreamToModal}
-                className="shrink-0 h-9 border-purple-200 text-purple-700 hover:bg-purple-100"
+                className="shrink-0 h-9 border-brand-200 text-brand-700 hover:bg-brand-100"
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
               >
                 + Add Stream
@@ -1307,8 +1296,8 @@ export const ClassSectionManagement: React.FC = () => {
           </div>
 
           {/* Allocation Preview */}
-          <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-between">
-            <span className="text-xs text-purple-900">
+          <div className="p-3 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-between">
+            <span className="text-xs text-orange-900">
               Target Allocation: <strong>{streamAssignClassName}-{streamAssignSectionName}</strong>
             </span>
             <span

@@ -35,7 +35,7 @@ export const TeacherProfile: React.FC = () => {
                 {teacher.status}
               </span>
               {teacher.isClassTeacher && (
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                   Class Teacher ({teacher.classTeacherOf?.className}-{teacher.classTeacherOf?.section})
                 </span>
               )}

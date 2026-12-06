@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
-import { examService } from '../../services/examService'
+import { examService, doesExamMatchClass, isBoardClass } from '../../services/examService'
 import { mockStudents } from '../../data/mock/students'
 import { useAuthStore } from '../../store/useAuthStore'
+import { Exam } from '../../types'
 import { Award, Save, Send, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -22,6 +23,11 @@ export const TeacherExamMarks: React.FC = () => {
   const [selectedClassIdx, setSelectedClassIdx] = useState(0)
   const [examType, setExamType] = useState('Unit Test 2 (September 2026)')
   const [totalMarks, setTotalMarks] = useState<number>(50)
+  const [scheduledExams, setScheduledExams] = useState<Exam[]>([])
+
+  useEffect(() => {
+    examService.getUpcomingExams().then(setScheduledExams).catch(() => {})
+  }, [])
 
   // Student marks state
   const [marksMap, setMarksMap] = useState<Record<string, number | ''>>({
@@ -161,7 +167,20 @@ export const TeacherExamMarks: React.FC = () => {
           >
             <option value="Unit Test 2 (September 2026)">Unit Test 2 (September 2026)</option>
             <option value="Mid-Term Assessment 2026">Mid-Term Assessment 2026</option>
+            {isBoardClass(currentSelection.className) && (
+              <>
+                <option value="Pre-Board I Examination">Pre-Board I Examination ({currentSelection.className})</option>
+                <option value="Pre-Board II Examination">Pre-Board II Examination ({currentSelection.className})</option>
+              </>
+            )}
             <option value="Practical & Viva Voce">Practical & Viva Voce</option>
+            {scheduledExams
+              .filter((e) => doesExamMatchClass(e.className, currentSelection.className))
+              .map((e) => (
+                <option key={e.id} value={e.title}>
+                  {e.title} ({e.examType})
+                </option>
+              ))}
           </select>
         </div>
 

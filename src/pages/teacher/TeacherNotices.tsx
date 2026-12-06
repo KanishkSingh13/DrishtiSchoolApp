@@ -1,11 +1,10 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { NoticeCard } from '../../components/cards/NoticeCard'
 import { noticeService } from '../../services/noticeService'
-import { mockNotices } from '../../data/mock/notices'
 import { useAuthStore } from '../../store/useAuthStore'
 import { Notice, NoticeType, NoticePriority } from '../../types'
 import { Plus, Lock } from 'lucide-react'
@@ -17,8 +16,12 @@ export const TeacherNotices: React.FC = () => {
   const { user } = useAuthStore()
   const canPublishNotice = user?.permissions?.canPublishNotice ?? false
 
-  const [notices, setNotices] = useState<Notice[]>(mockNotices)
+  const [notices, setNotices] = useState<Notice[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
+
+  useEffect(() => {
+    noticeService.getNotices().then(setNotices).catch(() => {})
+  }, [])
 
   // Form State
   const [title, setTitle] = useState('')

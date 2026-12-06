@@ -74,7 +74,7 @@ export const AdminDashboard: React.FC = () => {
           value={metrics.totalTeachers}
           subtitle="Active educators"
           icon={<School className="h-6 w-6" />}
-          iconBgColor="bg-purple-50 text-purple-600"
+          iconBgColor="bg-orange-50 text-orange-600"
           onClick={() => navigate('/admin/teachers')}
         />
 
@@ -208,7 +208,7 @@ export const AdminDashboard: React.FC = () => {
             onClick={() => navigate('/admin/teachers')}
             className="p-5 flex items-start gap-4 hover:border-brand-300 group"
           >
-            <div className="p-3 rounded-2xl bg-purple-50 text-purple-600 group-hover:scale-105 transition-transform">
+            <div className="p-3 rounded-2xl bg-orange-50 text-orange-600 group-hover:scale-105 transition-transform">
               <School className="h-6 w-6" />
             </div>
             <div>
